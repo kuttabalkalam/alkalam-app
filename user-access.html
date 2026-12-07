@@ -245,12 +245,13 @@
         renderMatriks();
       }
 
-      function renderMatriks() {
+            function renderMatriks() {
         const kosong = Object.keys(matriks).length === 0;
         $("p-menu").innerHTML = `
           <div class="card card-outline card-info"><div class="card-body">
             <p class="small text-muted">
               Centang menu yang boleh dibuka setiap peran. Admin selalu memiliki akses penuh.
+              Menu yang bertanda <b>Terkunci</b> hanya bisa dibuka admin dan tidak bisa diubah dari sini.
               Perubahan berlaku saat pengguna memuat ulang halaman.
             </p>
             ${kosong ? `<div class="alert alert-warning small">
@@ -259,16 +260,26 @@
               <table class="table table-sm mb-0">
                 <thead><tr><th>Menu</th>${PERAN.map(p => `<th class="text-center">${p}</th>`).join("")}</tr></thead>
                 <tbody>
-                  ${menuItems().map(m => `<tr>
-                    <td>${esc(m.label)}</td>
-                    ${PERAN.map(p => {
-                      const on = p === "admin" ? true : !!(matriks[p] || {})[m.key];
-                      return `<td class="text-center">
-                        <input type="checkbox" data-p="${p}" data-m="${esc(m.key)}"
-                          ${on ? "checked" : ""} ${p === "admin" ? "disabled" : ""}>
-                      </td>`;
-                    }).join("")}
-                  </tr>`).join("")}
+                  ${menuItems().map(m => {
+                    if (m.terkunci) {
+                      return `<tr>
+                        <td>${esc(m.label)} <span class="badge badge-dark">Terkunci</span></td>
+                        ${PERAN.map(p => `<td class="text-center">${p === "admin"
+                          ? '<i class="fas fa-check text-success"></i>'
+                          : '<i class="fas fa-lock text-muted"></i>'}</td>`).join("")}
+                      </tr>`;
+                    }
+                    return `<tr>
+                      <td>${esc(m.label)}</td>
+                      ${PERAN.map(p => {
+                        const on = p === "admin" ? true : !!(matriks[p] || {})[m.key];
+                        return `<td class="text-center">
+                          <input type="checkbox" data-p="${p}" data-m="${esc(m.key)}"
+                            ${on ? "checked" : ""} ${p === "admin" ? "disabled" : ""}>
+                        </td>`;
+                      }).join("")}
+                    </tr>`;
+                  }).join("")}
                 </tbody>
               </table>
             </div>
