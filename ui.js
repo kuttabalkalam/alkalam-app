@@ -8,11 +8,11 @@ const KUTTAB = (() => {
 
   const WARNA_TOMBOL = "#1a1a1a";
 
-  // Daftar menu. roles = peran default yang boleh melihat (dipakai jika belum ada pengaturan di role_menu).
-  // quranSaja = hanya guru yang punya mapel Quran.
+  // Daftar menu. roles = peran default. quranSaja = hanya guru yang punya mapel Quran.
+  // terkunci = hanya admin, tidak bisa diubah dari Hak Akses Menu.
   const MENU = [
     { key: "dashboard", label: "Beranda", href: "dashboard.html", icon: "fa-home", roles: ["admin","kepala","staf","guru"] },
-    { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"] },
+    { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"], terkunci: true },
     { key: "data-siswa", label: "Data Siswa", href: "data-siswa.html", icon: "fa-user-graduate", roles: ["admin","kepala","staf","guru"] },
     { key: "koreksi-uas", label: "Koreksi UAS", href: "koreksi-uas.html", icon: "fa-file-signature", roles: ["admin","guru"] },
     { key: "input-nilai", label: "Input Nilai", href: "input-nilai.html", icon: "fa-pen", roles: ["admin","guru"] },
@@ -22,8 +22,8 @@ const KUTTAB = (() => {
     { key: "jurnal-grafik", label: "Grafik Jurnal", href: "jurnal-grafik.html", icon: "fa-chart-line", roles: ["admin","guru"], quranSaja: true },
     { key: "pengajuan-jilid", label: "Pengajuan Ujian Quran", href: "pengajuan-jilid.html", icon: "fa-certificate", roles: ["admin","kepala","guru"], quranSaja: true },
     { key: "rkk", label: "RKK", href: "rkk.html", icon: "fa-clipboard-list", roles: ["admin","kepala","guru"] },
-    { key: "pegawai", label: "Data Pegawai", href: "pegawai.html", icon: "fa-users", roles: ["admin"] },
-    { key: "pengaturan", label: "Pengaturan", href: "pengaturan.html", icon: "fa-cogs", roles: ["admin"] },
+    { key: "pegawai", label: "Data Pegawai", href: "pegawai.html", icon: "fa-users", roles: ["admin"], terkunci: true },
+    { key: "pengaturan", label: "Pengaturan", href: "pengaturan.html", icon: "fa-cogs", roles: ["admin"], terkunci: true },
   ];
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -103,8 +103,13 @@ const KUTTAB = (() => {
       punyaQuran = (pm || []).some(x => ["tilawah","tahfidz","kitabah"].includes(x.mapel?.kode));
     }
 
-    // Aturan akses satu menu: admin selalu boleh; mapel Quran untuk guru; lalu pengaturan role_menu; lalu default roles
+    // Urutan aturan:
+    // 1. Menu terkunci: hanya admin, apa pun isi role_menu
+    // 2. Admin selalu boleh
+    // 3. Mapel Quran untuk guru
+    // 4. Pengaturan role_menu, lalu default roles
     const bisaMenu = m => {
+      if (m.terkunci) return me.peran === "admin";
       if (me.peran === "admin") return true;
       if (m.quranSaja && me.peran === "guru" && !punyaQuran) return false;
       if (Object.prototype.hasOwnProperty.call(akses, m.key)) return akses[m.key];
@@ -113,7 +118,7 @@ const KUTTAB = (() => {
 
     const menu = MENU.filter(bisaMenu);
 
-    // Pengecekan halaman: halaman yang ada di menu mengikuti aturan menu, halaman lain memakai roles
+    // Pengecekan halaman: halaman yang ada di MENU mengikuti aturan menu, halaman lain memakai roles
     const menuHalaman = MENU.find(m => m.key === aktif);
     if (menuHalaman) {
       if (!bisaMenu(menuHalaman)) return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
