@@ -11,6 +11,7 @@ const KUTTAB = (() => {
   // Daftar menu. roles = peran yang boleh melihat. quranSaja = hanya guru yang punya mapel Quran.
   const MENU = [
     { key: "dashboard", label: "Beranda", href: "dashboard.html", icon: "fa-home", roles: ["admin","kepala","staf","guru"] },
+    { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"] },
     { key: "data-siswa", label: "Data Siswa", href: "data-siswa.html", icon: "fa-user-graduate", roles: ["admin","kepala","staf","guru"] },
     { key: "koreksi-uas", label: "Koreksi UAS", href: "koreksi-uas.html", icon: "fa-file-signature", roles: ["admin","guru"] },
     { key: "input-nilai", label: "Input Nilai", href: "input-nilai.html", icon: "fa-pen", roles: ["admin","guru"] },
