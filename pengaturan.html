@@ -31,7 +31,7 @@
     aktif: "pengaturan",
     judul: "Pengaturan",
     roles: ["admin"],
-    render: async ({ sb, konten, toast, gagal, peringatan, esc }) => {
+    render: async ({ sb, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
       konten.innerHTML = `
         <ul class="nav nav-tabs mb-3">
           <li class="nav-item"><a class="nav-link active" href="#" data-tab="pendaftaran">Pendaftaran</a></li>
@@ -45,10 +45,12 @@
 
       const $ = id => document.getElementById(id);
       const panel = $("panel");
+      const MEMUAT = '<p class="text-muted">Memuat...</p>';
+      const rupiah = n => "Rp" + String(n ?? 0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
       // ===== PENDAFTARAN =====
       async function tabPendaftaran() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const [pg, ta] = await Promise.all([
           sb.from("pengaturan").select("nilai").eq("kunci", "pendaftaran_buka").maybeSingle(),
           sb.from("tahun_ajaran").select("id, kode, aktif, pendaftaran").order("kode")
@@ -95,11 +97,11 @@
         };
       }
 
-      // ===== TAHUN AJARAN =====
+      // ===== TAHUN AJARAN (termasuk biaya SPP) =====
       async function tabTahun() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const [ta, sm] = await Promise.all([
-          sb.from("tahun_ajaran").select("id, kode, aktif, pendaftaran").order("kode"),
+          sb.from("tahun_ajaran").select("id, kode, aktif, pendaftaran, biaya_spp").order("kode"),
           sb.from("semester").select("id, nomor, aktif, tahun_ajaran_id")
         ]);
         if (ta.error) return gagal(ta.error);
@@ -111,29 +113,70 @@
         panel.innerHTML = `
           <div class="card card-outline card-warning"><div class="card-body p-0"><div class="tabel-wrap">
             <table class="table table-sm mb-0">
-              <thead><tr><th>Tahun ajaran</th><th>Status</th><th>Semester</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Tahun ajaran</th><th>Status</th><th>Biaya SPP</th><th>Semester</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${daftarTA.map(t => `<tr>
                   <td>${esc(t.kode)}</td>
                   <td>${t.aktif ? '<span class="badge badge-success">aktif</span>' : '<span class="badge badge-secondary">tidak aktif</span>'}</td>
+                  <td>
+                    <div class="input-group input-group-sm" style="width:230px">
+                      <div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+                      <input type="number" min="1" step="1000" class="form-control" data-spp="${esc(t.kode)}" value="${t.biaya_spp ?? ""}">
+                      <div class="input-group-append">
+                        <button class="btn btn-hitam" data-simpan-spp="${esc(t.kode)}">Simpan</button>
+                      </div>
+                    </div>
+                  </td>
                   <td>${semesterDi(t.id).map(s => `<span class="badge ${s.aktif ? "badge-warning" : "badge-light border"}">${s.nomor === 1 ? "Ganjil" : "Genap"}</span>`).join(" ")}</td>
                   <td>${t.aktif ? "" : `<button class="btn btn-sm btn-hitam" data-aktifkan="${esc(t.kode)}">Aktifkan</button>`}</td>
                 </tr>`).join("")}
               </tbody>
             </table>
           </div></div></div>
+
           <div class="card card-outline card-info mt-3"><div class="card-body">
             <h6 class="font-weight-bold">Tambah tahun ajaran baru</h6>
             <div class="form-row align-items-end">
-              <div class="col-8 col-md-4 mb-2">
+              <div class="col-12 col-md-4 mb-2">
                 <label class="small mb-1">Kode (contoh 2027-2028)</label>
                 <input id="tBaru" class="form-control" placeholder="2027-2028">
               </div>
-              <div class="col-4 mb-2"><button class="btn btn-kuning" id="btnTambahTa"><i class="fas fa-plus"></i> Tambah</button></div>
+              <div class="col-12 col-md-4 mb-2">
+                <label class="small mb-1">Biaya SPP (Rp)</label>
+                <input id="tSpp" type="number" min="1" step="1000" value="500000" class="form-control">
+              </div>
+              <div class="col-12 col-md-4 mb-2">
+                <button class="btn btn-kuning" id="btnTambahTa"><i class="fas fa-plus"></i> Tambah</button>
+              </div>
             </div>
-            <p class="small text-muted mb-0">Tahun baru dibuat tidak aktif, dengan dua semester. Aktifkan setelah rombel dan penugasannya siap.</p>
+            <p class="small text-muted mb-0">
+              Tahun baru dibuat tidak aktif, dengan dua semester. Biaya SPP dipakai di pengumuman penerimaan calon tahun tersebut.
+              Aktifkan setelah rombel dan penugasannya siap.
+            </p>
           </div></div>`;
 
+        // Simpan biaya SPP per tahun
+        panel.querySelectorAll("[data-simpan-spp]").forEach(b => b.onclick = async () => {
+          const kode = b.dataset.simpanSpp;
+          const input = panel.querySelector(`[data-spp="${kode}"]`);
+          const spp = Number(input.value);
+          input.classList.remove("is-invalid");
+          if (!Number.isInteger(spp) || spp <= 0) {
+            input.classList.add("is-invalid");
+            return peringatan("Biaya SPP harus bilangan bulat lebih dari 0.");
+          }
+
+          const ok = await konfirmasi("Ubah biaya SPP " + kode + " menjadi " + rupiah(spp) + "?",
+            "Perubahan hanya berlaku untuk pengumuman penerimaan berikutnya. Pengumuman yang sudah terkirim tidak berubah.");
+          if (!ok) return;
+
+          const { error } = await sb.rpc("set_biaya_spp", { p_kode: kode, p_spp: spp });
+          if (error) return gagal(error);
+          toast("Biaya SPP " + kode + " tersimpan.");
+          tabTahun();
+        });
+
+        // Aktifkan tahun ajaran dengan konfirmasi ketik kode
         panel.querySelectorAll("[data-aktifkan]").forEach(b => b.onclick = async () => {
           const kode = b.dataset.aktifkan;
           const r = await Swal.fire({
@@ -163,27 +206,30 @@
           tabTahun();
         });
 
+        // Tambah tahun ajaran baru beserta biaya SPP-nya
         $("btnTambahTa").onclick = async () => {
           const kode = $("tBaru").value.trim();
+          const spp = Number($("tSpp").value);
           if (!/^\d{4}-\d{4}$/.test(kode)) return peringatan("Kode harus berformat 2027-2028.");
           if (daftarTA.some(t => t.kode === kode)) return peringatan("Tahun ajaran " + kode + " sudah ada.");
+          if (!Number.isInteger(spp) || spp <= 0) return peringatan("Biaya SPP harus bilangan bulat lebih dari 0.");
 
           const { data: baru, error: e1 } = await sb.from("tahun_ajaran")
-            .insert({ kode, aktif: false }).select("id").single();
+            .insert({ kode, aktif: false, biaya_spp: spp }).select("id").single();
           if (e1) return gagal(e1);
 
           const { error: e2 } = await sb.from("semester")
             .insert([1, 2].map(n => ({ tahun_ajaran_id: baru.id, nomor: n, aktif: false })));
           if (e2) return gagal(e2);
 
-          toast("Tahun ajaran " + kode + " ditambahkan.");
+          toast("Tahun ajaran " + kode + " ditambahkan dengan SPP " + rupiah(spp) + ".");
           tabTahun();
         };
       }
 
       // ===== BOBOT NILAI =====
       async function tabBobot() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const [mp, kn, bn] = await Promise.all([
           sb.from("mata_pelajaran").select("id, kode, nama, urutan, aktif").order("urutan"),
           sb.from("komponen_nilai").select("id, kode, nama, urutan").order("urutan"),
@@ -254,7 +300,7 @@
 
       // ===== KOMPONEN & MAPEL =====
       async function tabKomponen() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const [kn, mp] = await Promise.all([
           sb.from("komponen_nilai").select("id, kode, nama, urutan").order("urutan"),
           sb.from("mata_pelajaran").select("id, kode, nama, kelompok, urutan, aktif").order("urutan")
@@ -322,7 +368,7 @@
 
       // ===== ASPEK DESKRIPSI =====
       async function tabAspek() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const [mp, asp] = await Promise.all([
           sb.from("mata_pelajaran").select("id, nama, urutan").order("urutan"),
           sb.from("aspek_deskripsi").select("id, mapel_id, kode, nama, urutan, aktif").order("urutan")
@@ -401,7 +447,7 @@
 
       // ===== RUMUS & KEHADIRAN =====
       async function tabRumus() {
-        panel.innerHTML = '<p class="text-muted">Memuat...</p>';
+        panel.innerHTML = MEMUAT;
         const { data, error } = await sb.from("pengaturan").select("kunci, nilai")
           .in("kunci", ["faktor_nilai_akhir", "pembagi_rapor", "kehadiran_bobot_izin", "kehadiran_bobot_alpha"]);
         if (error) return gagal(error);
