@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Access - Kuttab Al-Kalam</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/css/adminlte.min.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  .tabel-wrap { overflow-x: auto; }
+  .tabel-wrap th, .tabel-wrap td { white-space: nowrap; vertical-align: middle; }
+</style>
+</head>
+<body class="hold-transition sidebar-mini">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/js/adminlte.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="ui.js"></script>
+
+<script>
+  const FN_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co/functions/v1/kelola-akun";
+  const PERAN = ["admin", "kepala", "staf", "guru"];
+
+  KUTTAB.halaman({
+    aktif: "user-access",
+    judul: "User Access",
+    roles: ["admin"],
+    render: async ({ sb, me, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
+      const $ = id => document.getElementById(id);
+      let rows = [];
+
+      konten.innerHTML = `
+        <div class="card card-outline card-warning"><div class="card-body">
+          <p class="small text-muted mb-2">
+            Kelola akun login pegawai. Login memakai email dan password. Halaman ini hanya bisa dibuka admin.
+          </p>
+          <div class="form-row align-items-end">
+            <div class="col-md-6 mb-2">
+              <input id="cari" class="form-control" placeholder="Cari nama atau email">
+            </div>
+            <div class="col-md-6 mb-2 text-md-right">
+              <span id="info" class="small text-muted"></span>
+            </div>
+          </div>
+        </div></div>
+        <div class="card"><div class="card-body p-0"><div class="tabel-wrap" id="tabel"></div></div></div>`;
+
+      // Memanggil Edge Function dengan token admin yang sedang login
+      async function panggil(body) {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) return { ok: false, pesan: "Sesi habis. Muat ulang halaman." };
+        try {
+          const r = await fetch(FN_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify(body)
+          });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) return { ok: false, pesan: j.error || ("Server membalas HTTP " + r.status) };
+          return { ok: true, data: j };
+        } catch (e) {
+          return { ok: false, pesan: "Gagal menghubungi server: " + e.message };
+        }
+      }
+
+      // Password ditampilkan sekali. Admin menyalin lalu memberikannya ke pegawai.
+      function tampilPassword(judul, email, pw) {
+        Swal.fire({
+          icon: "success",
+          title: judul,
+          html: `
+            <div class="text-left small">Email: <b>${esc(email)}</b><br>Password sementara:</div>
+            <div class="my-2" style="font-size:20px;font-family:monospace;user-select:all"><b>${esc(pw)}</b></div>
+            <p class="small text-muted text-left mb-0">
+              Berikan kepada pegawai yang bersangkutan. Password ini hanya ditampilkan sekali.
+            </p>`,
+          confirmButtonText: "Sudah saya catat",
+          confirmButtonColor: "#1a1a1a"
+        });
+      }
+
+      const waktu = iso => iso
+        ? new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })
+        : "-";
+
+      async function muat() {
+        const { data, error } = await sb.rpc("akses_daftar");
+        if (error) return gagal(error);
+        rows = data || [];
+        render();
+      }
+
+      function tombol(r) {
+        const diri = r.pegawai_id === me.id;
+
+        if (!r.punya_akun) {
+          if (!r.status_aktif) {
+            return '<small class="text-muted">Aktifkan pegawai dulu di Data Pegawai</small>';
+          }
+          return `
+            <button class="btn btn-sm btn-kuning" data-aksi="buat" data-id="${r.pegawai_id}">
+              <i class="fas fa-user-plus"></i> Buat akun
+            </button>
+            <button class="btn btn-sm btn-outline-dark ml-1" data-aksi="tautkan" data-id="${r.pegawai_id}">
+              Tautkan
+            </button>`;
+        }
+
+        return `
+          <button class="btn btn-sm btn-outline-dark" data-aksi="reset" data-id="${r.pegawai_id}">
+            <i class="fas fa-key"></i> Reset password
+          </button>
+          ${diri ? "" : (r.login_nonaktif
+            ? `<button class="btn btn-sm btn-success ml-1" data-aksi="aktifkan" data-id="${r.pegawai_id}">Aktifkan login</button>`
+            : `<button class="btn btn-sm btn-outline-danger ml-1" data-aksi="nonaktifkan" data-id="${r.pegawai_id}">Blokir login</button>`)}`;
+      }
+
+      function render() {
+        const q = $("cari").value.trim().toLowerCase();
+        const list = rows.filter(r =>
+          !q || r.nama_lengkap.toLowerCase().includes(q) || (r.email || "").toLowerCase().includes(q));
+
+        $("info").textContent = list.length + " pegawai";
+
+        $("tabel").innerHTML = `
+          <table class="table table-sm mb-0">
+            <thead><tr>
+              <th>Nama</th><th>Email</th><th>Peran</th><th>Pegawai</th>
+              <th>Akun</th><th>Terakhir masuk</th><th>Login</th><th>Aksi</th>
+            </tr></thead>
+            <tbody>
+              ${list.map(r => `<tr>
+                <td>${esc(r.nama_lengkap)}</td>
+                <td><small>${esc(r.email || "-")}</small></td>
+                <td>
+                  <select class="form-control form-control-sm" data-peran="${r.pegawai_id}" style="width:130px"
+                    ${r.pegawai_id === me.id ? "disabled" : ""}>
+                    ${PERAN.map(p => `<option ${p === r.peran ? "selected" : ""}>${p}</option>`).join("")}
+                  </select>
+                </td>
+                <td>${r.status_aktif
+                  ? '<span class="badge badge-success">Aktif</span>'
+                  : '<span class="badge badge-secondary">Nonaktif</span>'}</td>
+                <td>${r.punya_akun
+                  ? '<span class="badge badge-info">Ada</span>'
+                  : '<span class="badge badge-warning">Belum</span>'}</td>
+                <td><small>${waktu(r.terakhir_masuk)}</small></td>
+                <td>${!r.punya_akun ? "-"
+                  : (r.login_nonaktif
+                    ? '<span class="badge badge-danger">Diblokir</span>'
+                    : '<span class="badge badge-success">Bisa</span>')}</td>
+                <td class="text-nowrap">${tombol(r)}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>`;
+
+        $("tabel").querySelectorAll("[data-aksi]").forEach(b =>
+          b.onclick = () => jalankan(b.dataset.aksi, Number(b.dataset.id)));
+
+        $("tabel").querySelectorAll("[data-peran]").forEach(sel => sel.onchange = () => ubahPeran(sel));
+      }
+
+      async function jalankan(aksi, id) {
+        const r = rows.find(x => x.pegawai_id === id);
+        if (!r) return;
+
+        if (aksi === "buat") {
+          if (!(await konfirmasi("Buat akun untuk " + r.nama_lengkap + "?",
+            "Password acak akan dibuat dan ditampilkan sekali."))) return;
+          const res = await panggil({ aksi, pegawai_id: id });
+          if (!res.ok) return peringatan(res.pesan);
+          tampilPassword("Akun dibuat", res.data.email, res.data.password);
+          return muat();
+        }
+
+        if (aksi === "tautkan") {
+          const res = await panggil({ aksi, pegawai_id: id });
+          if (!res.ok) return peringatan(res.pesan);
+          toast("Akun " + r.email + " berhasil ditautkan.");
+          return muat();
+        }
+
+        if (aksi === "reset") {
+          if (!(await konfirmasi("Reset password " + r.nama_lengkap + "?",
+            "Password lama tidak bisa dipakai lagi."))) return;
+          const res = await panggil({ aksi, pegawai_id: id });
+          if (!res.ok) return peringatan(res.pesan);
+          return tampilPassword("Password baru", res.data.email, res.data.password);
+        }
+
+        if (aksi === "nonaktifkan") {
+          if (!(await konfirmasi("Blokir login " + r.nama_lengkap + "?",
+            "Pegawai tidak bisa masuk sampai login diaktifkan kembali. Data tidak terhapus."))) return;
+          const res = await panggil({ aksi, pegawai_id: id });
+          if (!res.ok) return peringatan(res.pesan);
+          toast("Login diblokir.");
+          return muat();
+        }
+
+        if (aksi === "aktifkan") {
+          const res = await panggil({ aksi, pegawai_id: id });
+          if (!res.ok) return peringatan(res.pesan);
+          toast("Login diaktifkan kembali.");
+          return muat();
+        }
+      }
+
+      async function ubahPeran(sel) {
+        const id = Number(sel.dataset.peran);
+        const r = rows.find(x => x.pegawai_id === id);
+        const peranBaru = sel.value;
+        if (id === me.id) {
+          peringatan("Peran akun sendiri tidak bisa diubah dari halaman ini.");
+          return muat();
+        }
+        const { error } = await sb.from("pegawai").update({ peran: peranBaru }).eq("id", id);
+        if (error) { gagal(error); return muat(); }
+        toast("Peran " + r.nama_lengkap + " diubah menjadi " + peranBaru + ".");
+        muat();
+      }
+
+      $("cari").oninput = render;
+      muat();
+    }
+  });
+</script>
+</body>
+</html>
