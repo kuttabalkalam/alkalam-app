@@ -11,6 +11,8 @@
 <style>
   .tabel-wrap { overflow-x: auto; }
   .tabel-wrap th, .tabel-wrap td { white-space: nowrap; vertical-align: middle; }
+  .nav-tabs .nav-link { color: #1a1a1a; }
+  .nav-tabs .nav-link.active { background: #f2c94c; border-color: #d4a52a; color: #1a1a1a; font-weight: 600; }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -33,24 +35,34 @@
     render: async ({ sb, me, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
       const $ = id => document.getElementById(id);
       let rows = [];
+      let matriks = {}, awalMatriks = {};
 
       konten.innerHTML = `
-        <div class="card card-outline card-warning"><div class="card-body">
-          <p class="small text-muted mb-2">
-            Kelola akun login pegawai. Login memakai email dan password. Halaman ini hanya bisa dibuka admin.
-          </p>
-          <div class="form-row align-items-end">
-            <div class="col-md-6 mb-2">
-              <input id="cari" class="form-control" placeholder="Cari nama atau email">
-            </div>
-            <div class="col-md-6 mb-2 text-md-right">
-              <span id="info" class="small text-muted"></span>
-            </div>
-          </div>
-        </div></div>
-        <div class="card"><div class="card-body p-0"><div class="tabel-wrap" id="tabel"></div></div></div>`;
+        <ul class="nav nav-tabs mb-3">
+          <li class="nav-item"><a class="nav-link active" href="#" data-tab="akun">Akun</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="menu">Hak Akses Menu</a></li>
+        </ul>
 
-      // Memanggil Edge Function dengan token admin yang sedang login
+        <div id="p-akun">
+          <div class="card card-outline card-warning"><div class="card-body">
+            <p class="small text-muted mb-2">
+              Kelola akun login pegawai. Login memakai email dan password. Halaman ini hanya bisa dibuka admin.
+            </p>
+            <div class="form-row align-items-end">
+              <div class="col-md-6 mb-2">
+                <input id="cari" class="form-control" placeholder="Cari nama atau email">
+              </div>
+              <div class="col-md-6 mb-2 text-md-right">
+                <span id="info" class="small text-muted"></span>
+              </div>
+            </div>
+          </div></div>
+          <div class="card"><div class="card-body p-0"><div class="tabel-wrap" id="tabel"></div></div></div>
+        </div>
+
+        <div id="p-menu" style="display:none"></div>`;
+
+      // ===== AKUN =====
       async function panggil(body) {
         const { data: { session } } = await sb.auth.getSession();
         if (!session) return { ok: false, pesan: "Sesi habis. Muat ulang halaman." };
@@ -68,7 +80,6 @@
         }
       }
 
-      // Password ditampilkan sekali. Admin menyalin lalu memberikannya ke pegawai.
       function tampilPassword(judul, email, pw) {
         Swal.fire({
           icon: "success",
@@ -161,7 +172,6 @@
 
         $("tabel").querySelectorAll("[data-aksi]").forEach(b =>
           b.onclick = () => jalankan(b.dataset.aksi, Number(b.dataset.id)));
-
         $("tabel").querySelectorAll("[data-peran]").forEach(sel => sel.onchange = () => ubahPeran(sel));
       }
 
@@ -213,16 +223,112 @@
       async function ubahPeran(sel) {
         const id = Number(sel.dataset.peran);
         const r = rows.find(x => x.pegawai_id === id);
-        const peranBaru = sel.value;
         if (id === me.id) {
           peringatan("Peran akun sendiri tidak bisa diubah dari halaman ini.");
           return muat();
         }
-        const { error } = await sb.from("pegawai").update({ peran: peranBaru }).eq("id", id);
+        const { error } = await sb.from("pegawai").update({ peran: sel.value }).eq("id", id);
         if (error) { gagal(error); return muat(); }
-        toast("Peran " + r.nama_lengkap + " diubah menjadi " + peranBaru + ".");
+        toast("Peran " + r.nama_lengkap + " diubah menjadi " + sel.value + ".");
         muat();
       }
+
+      // ===== HAK AKSES MENU =====
+      const menuItems = () => KUTTAB.MENU.filter(m => m.key && m.href);
+
+      async function muatMatriks() {
+        const { data, error } = await sb.from("role_menu").select("peran, menu, boleh");
+        if (error) return gagal(error);
+        matriks = {};
+        (data || []).forEach(r => { (matriks[r.peran] ||= {})[r.menu] = r.boleh; });
+        awalMatriks = JSON.parse(JSON.stringify(matriks));
+        renderMatriks();
+      }
+
+      function renderMatriks() {
+        const kosong = Object.keys(matriks).length === 0;
+        $("p-menu").innerHTML = `
+          <div class="card card-outline card-info"><div class="card-body">
+            <p class="small text-muted">
+              Centang menu yang boleh dibuka setiap peran. Admin selalu memiliki akses penuh.
+              Perubahan berlaku saat pengguna memuat ulang halaman.
+            </p>
+            ${kosong ? `<div class="alert alert-warning small">
+              Belum ada pengaturan. Klik "Isi dari default" untuk memakai pengaturan menu yang sekarang.</div>` : ""}
+            <div class="tabel-wrap">
+              <table class="table table-sm mb-0">
+                <thead><tr><th>Menu</th>${PERAN.map(p => `<th class="text-center">${p}</th>`).join("")}</tr></thead>
+                <tbody>
+                  ${menuItems().map(m => `<tr>
+                    <td>${esc(m.label)}</td>
+                    ${PERAN.map(p => {
+                      const on = p === "admin" ? true : !!(matriks[p] || {})[m.key];
+                      return `<td class="text-center">
+                        <input type="checkbox" data-p="${p}" data-m="${esc(m.key)}"
+                          ${on ? "checked" : ""} ${p === "admin" ? "disabled" : ""}>
+                      </td>`;
+                    }).join("")}
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-3">
+              <button class="btn btn-kuning" id="mSimpan"><i class="fas fa-save"></i> Simpan hak akses</button>
+              <button class="btn btn-outline-dark ml-1" id="mDefault"><i class="fas fa-undo"></i> Isi dari default</button>
+            </div>
+          </div></div>`;
+
+        $("mSimpan").onclick = simpanMatriks;
+        $("mDefault").onclick = isiDefault;
+      }
+
+      async function simpanMatriks() {
+        const ubah = [];
+        document.querySelectorAll('#p-menu input[data-p]:not([disabled])').forEach(cb => {
+          const p = cb.dataset.p, m = cb.dataset.m, on = cb.checked;
+          const lama = !!((awalMatriks[p] || {})[m]);
+          if (on !== lama) ubah.push({ peran: p, menu: m, boleh: on });
+        });
+        if (!ubah.length) return peringatan("Tidak ada perubahan.");
+
+        const { error } = await sb.from("role_menu").upsert(ubah, { onConflict: "peran,menu" });
+        if (error) return gagal(error);
+        toast("Hak akses disimpan (" + ubah.length + " perubahan).");
+        muatMatriks();
+      }
+
+      async function isiDefault() {
+        if (!(await konfirmasi("Isi dari default?",
+          "Pengaturan saat ini akan ditimpa dengan daftar peran yang tertulis di menu sekarang."))) return;
+
+        const data = [];
+        menuItems().forEach(m => {
+          PERAN.forEach(p => {
+            data.push({
+              peran: p, menu: m.key,
+              boleh: p === "admin" ? true : (m.roles || []).includes(p)
+            });
+          });
+        });
+
+        const { error } = await sb.from("role_menu").upsert(data, { onConflict: "peran,menu" });
+        if (error) return gagal(error);
+        toast("Default menu diterapkan.");
+        muatMatriks();
+      }
+
+      // ===== NAVIGASI TAB =====
+      function setTab(t) {
+        konten.querySelectorAll("[data-tab]").forEach(a => a.classList.toggle("active", a.dataset.tab === t));
+        $("p-akun").style.display = t === "akun" ? "" : "none";
+        $("p-menu").style.display = t === "menu" ? "" : "none";
+        if (t === "menu") muatMatriks();
+      }
+
+      konten.querySelectorAll("[data-tab]").forEach(a => a.onclick = e => {
+        e.preventDefault();
+        setTab(a.dataset.tab);
+      });
 
       $("cari").oninput = render;
       muat();
