@@ -36,6 +36,7 @@
         <ul class="nav nav-tabs mb-3">
           <li class="nav-item"><a class="nav-link active" href="#" data-tab="pendaftaran">Pendaftaran</a></li>
           <li class="nav-item"><a class="nav-link" href="#" data-tab="tahun">Tahun Ajaran</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="kelas">Kelas & Penugasan</a></li>
           <li class="nav-item"><a class="nav-link" href="#" data-tab="bobot">Bobot Nilai</a></li>
           <li class="nav-item"><a class="nav-link" href="#" data-tab="komponen">Komponen & Mapel</a></li>
           <li class="nav-item"><a class="nav-link" href="#" data-tab="aspek">Aspek Deskripsi</a></li>
@@ -155,7 +156,6 @@
             </p>
           </div></div>`;
 
-        // Simpan biaya SPP per tahun
         panel.querySelectorAll("[data-simpan-spp]").forEach(b => b.onclick = async () => {
           const kode = b.dataset.simpanSpp;
           const input = panel.querySelector(`[data-spp="${kode}"]`);
@@ -176,7 +176,6 @@
           tabTahun();
         });
 
-        // Aktifkan tahun ajaran dengan konfirmasi ketik kode
         panel.querySelectorAll("[data-aktifkan]").forEach(b => b.onclick = async () => {
           const kode = b.dataset.aktifkan;
           const r = await Swal.fire({
@@ -206,7 +205,6 @@
           tabTahun();
         });
 
-        // Tambah tahun ajaran baru beserta biaya SPP-nya
         $("btnTambahTa").onclick = async () => {
           const kode = $("tBaru").value.trim();
           const spp = Number($("tSpp").value);
@@ -225,6 +223,304 @@
           toast("Tahun ajaran " + kode + " ditambahkan dengan SPP " + rupiah(spp) + ".");
           tabTahun();
         };
+      }
+
+      // ===== KELAS & PENUGASAN =====
+      const KAP_MAKS = 12;
+      const PERAN_AJAR = ["guru", "kepala", "admin"];
+      const TINGKAT = ["Kuttab Awal 1","Kuttab Awal 2","Kuttab Awal 3","Kuttab Qonuni 1","Kuttab Qonuni 2","Kuttab Qonuni 3","Kuttab Qonuni 4"];
+      let taListK = [], kelasTA = null;
+      let rombelK = [], pegawaiK = [], mapelK = [], terisiK = {}, penugasanK = {};
+
+      const pegawaiOpt = sel =>
+        `<option value="">-- belum dipilih --</option>` +
+        pegawaiK.map(p => `<option value="${p.id}" ${String(p.id) === String(sel) ? "selected" : ""}>${esc(p.nama_lengkap)}</option>`).join("");
+
+      async function tabKelas() {
+        panel.innerHTML = MEMUAT;
+        const { data, error } = await sb.from("tahun_ajaran").select("id, kode, aktif").order("kode", { ascending: false });
+        if (error) return gagal(error);
+        taListK = data || [];
+        if (!taListK.length) { panel.innerHTML = '<div class="alert alert-warning">Belum ada tahun ajaran.</div>'; return; }
+        kelasTA = taListK.find(t => kelasTA && t.id === kelasTA.id) || taListK.find(t => t.aktif) || taListK[0];
+
+        panel.innerHTML = `
+          <div class="card card-outline card-warning"><div class="card-body">
+            <div class="form-row align-items-end">
+              <div class="col-md-4 mb-2">
+                <label class="small mb-1">Tahun ajaran</label>
+                <select id="kTa" class="form-control">
+                  ${taListK.map(t => `<option value="${t.id}" ${t.id === kelasTA.id ? "selected" : ""}>${esc(t.kode)}${t.aktif ? " (aktif)" : ""}</option>`).join("")}
+                </select>
+              </div>
+              <div class="col-md-8 mb-2 text-md-right">
+                <button class="btn btn-outline-dark btn-sm" id="kCek"><i class="fas fa-clipboard-check"></i> Cek kesiapan</button>
+                <button class="btn btn-outline-dark btn-sm" id="kSalin"><i class="fas fa-copy"></i> Salin dari TA lain</button>
+              </div>
+            </div>
+            <div id="kSiap"></div>
+          </div></div>
+
+          <div class="card card-outline card-info">
+            <div class="card-header"><h3 class="card-title">Rombel dan wali kelas</h3></div>
+            <div class="card-body p-0"><div class="tabel-wrap" id="kRombel"></div></div>
+            <div class="card-footer">
+              <div class="form-row align-items-end">
+                <div class="col-md-4 mb-2">
+                  <label class="small mb-1">Nama rombel</label>
+                  <input id="rNama" class="form-control" placeholder="contoh: Kuttab Awal 1 A">
+                </div>
+                <div class="col-md-3 mb-2">
+                  <label class="small mb-1">Tingkat</label>
+                  <select id="rTingkat" class="form-control">
+                    ${TINGKAT.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="col-md-2 mb-2">
+                  <label class="small mb-1">Kapasitas</label>
+                  <input id="rKap" type="number" min="1" max="12" value="12" class="form-control">
+                </div>
+                <div class="col-md-3 mb-2">
+                  <button class="btn btn-kuning btn-block" id="rTambah"><i class="fas fa-plus"></i> Tambah rombel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card card-outline card-warning">
+            <div class="card-header"><h3 class="card-title">Penugasan guru per mapel</h3></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="small mb-1">Rombel</label>
+                <select id="pRombel" class="form-control" style="max-width:360px"></select>
+              </div>
+              <div class="tabel-wrap" id="kPenugasan"></div>
+              <button class="btn btn-kuning mt-3" id="pSimpan" style="display:none"><i class="fas fa-save"></i> Simpan penugasan</button>
+            </div>
+          </div>`;
+
+        $("kTa").onchange = () => {
+          kelasTA = taListK.find(t => t.id === Number($("kTa").value)) || null;
+          $("kSiap").innerHTML = "";
+          muatKelas();
+        };
+        $("kCek").onclick = cekKesiapan;
+        $("kSalin").onclick = salinPenugasan;
+        $("rTambah").onclick = tambahRombel;
+        $("pRombel").onchange = renderPenugasanK;
+        $("pSimpan").onclick = simpanPenugasan;
+
+        await muatKelas();
+      }
+
+      async function muatKelas() {
+        if (!kelasTA) return;
+        const [r, p, m, k] = await Promise.all([
+          sb.from("rombel").select("id, nama, tingkat_kode, kapasitas, wali_kelas_id")
+            .eq("tahun_ajaran_id", kelasTA.id).order("nama"),
+          sb.from("pegawai").select("id, nama_lengkap, peran").eq("status_aktif", true).order("nama_lengkap"),
+          sb.from("mata_pelajaran").select("id, nama, urutan").eq("aktif", true).order("urutan"),
+          sb.from("keanggotaan_rombel").select("rombel_id").eq("tahun_ajaran_id", kelasTA.id)
+        ]);
+        const err = [r, p, m, k].find(x => x.error);
+        if (err) return gagal(err.error);
+
+        rombelK = r.data || [];
+        pegawaiK = (p.data || []).filter(x => PERAN_AJAR.includes(x.peran));
+        mapelK = m.data || [];
+
+        terisiK = {};
+        (k.data || []).forEach(x => terisiK[x.rombel_id] = (terisiK[x.rombel_id] || 0) + 1);
+
+        penugasanK = {};
+        const ids = rombelK.map(x => x.id);
+        if (ids.length) {
+          const { data: pg, error: ePg } = await sb.from("penugasan_mapel")
+            .select("rombel_id, mapel_id, pegawai_id").in("rombel_id", ids);
+          if (ePg) return gagal(ePg);
+          (pg || []).forEach(x => penugasanK[x.rombel_id + "|" + x.mapel_id] = x.pegawai_id);
+        }
+
+        renderRombelK();
+        renderPilihRombelK();
+        renderPenugasanK();
+      }
+
+      function renderRombelK() {
+        const box = $("kRombel");
+        if (!rombelK.length) {
+          box.innerHTML = '<p class="text-muted p-3 mb-0">Belum ada rombel di tahun ini.</p>';
+          return;
+        }
+        box.innerHTML = `
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Nama</th><th>Tingkat</th><th>Kapasitas</th><th>Terisi</th><th>Wali kelas</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${rombelK.map(r => `<tr data-id="${r.id}">
+                <td><input class="form-control form-control-sm" data-f="nama" value="${esc(r.nama)}"></td>
+                <td><select class="form-control form-control-sm" data-f="tingkat">
+                  ${TINGKAT.map((t, i) => `<option value="${i}" ${i === Number(r.tingkat_kode) ? "selected" : ""}>${esc(t)}</option>`).join("")}
+                </select></td>
+                <td><input type="number" min="1" max="12" class="form-control form-control-sm" data-f="kap" value="${r.kapasitas}" style="width:80px"></td>
+                <td class="text-center">${terisiK[r.id] || 0}</td>
+                <td><select class="form-control form-control-sm" data-f="wali">${pegawaiOpt(r.wali_kelas_id)}</select></td>
+                <td class="text-nowrap">
+                  <button class="btn btn-sm btn-hitam" data-simpan="${r.id}">Simpan</button>
+                  <button class="btn btn-sm btn-outline-danger ml-1" data-hapus="${r.id}">Hapus</button>
+                </td>
+              </tr>`).join("")}
+            </tbody>
+          </table>`;
+
+        box.querySelectorAll("[data-simpan]").forEach(b => b.onclick = () => simpanRombel(Number(b.dataset.simpan)));
+        box.querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => hapusRombel(Number(b.dataset.hapus)));
+      }
+
+      async function simpanRombel(id) {
+        const r = rombelK.find(x => x.id === id);
+        const tr = $("kRombel").querySelector(`tr[data-id="${id}"]`);
+        const nama = tr.querySelector('[data-f="nama"]').value.trim();
+        const tingkat = Number(tr.querySelector('[data-f="tingkat"]').value);
+        const kap = Number(tr.querySelector('[data-f="kap"]').value);
+        const wali = Number(tr.querySelector('[data-f="wali"]').value) || null;
+
+        if (!nama) return peringatan("Nama rombel wajib diisi.");
+        if (!Number.isInteger(kap) || kap < 1 || kap > KAP_MAKS) return peringatan("Kapasitas harus 1 sampai 12.");
+        if (kap < (terisiK[id] || 0)) {
+          return peringatan("Kapasitas tidak boleh lebih kecil dari jumlah santri yang sudah masuk (" + (terisiK[id] || 0) + ").");
+        }
+        if (tingkat !== Number(r.tingkat_kode) && (terisiK[id] || 0) > 0) {
+          return peringatan("Tingkat tidak bisa diubah karena rombel sudah berisi santri.");
+        }
+
+        const { error } = await sb.from("rombel")
+          .update({ nama, tingkat_kode: tingkat, kapasitas: kap, wali_kelas_id: wali }).eq("id", id);
+        if (error) return gagal(error);
+        toast("Rombel tersimpan.");
+        muatKelas();
+      }
+
+      async function hapusRombel(id) {
+        const r = rombelK.find(x => x.id === id);
+        if ((terisiK[id] || 0) > 0) {
+          return peringatan("Rombel " + r.nama + " masih berisi " + terisiK[id] + " santri. Pindahkan santri dulu.");
+        }
+        if (!(await konfirmasi("Hapus rombel " + r.nama + "?", "Penugasan guru di rombel ini juga ikut dihapus."))) return;
+
+        const { error: e1 } = await sb.from("penugasan_mapel").delete().eq("rombel_id", id);
+        if (e1) return gagal(e1);
+        const { error } = await sb.from("rombel").delete().eq("id", id);
+        if (error) return gagal(error);
+        toast("Rombel dihapus.");
+        muatKelas();
+      }
+
+      async function tambahRombel() {
+        const nama = $("rNama").value.trim();
+        const tingkat = Number($("rTingkat").value);
+        const kap = Number($("rKap").value);
+
+        if (!nama) return peringatan("Isi nama rombel.");
+        if (!Number.isInteger(kap) || kap < 1 || kap > KAP_MAKS) return peringatan("Kapasitas harus 1 sampai 12.");
+        if (rombelK.some(x => x.nama.toLowerCase() === nama.toLowerCase())) {
+          return peringatan("Nama rombel " + nama + " sudah ada di tahun ini.");
+        }
+
+        const { error } = await sb.from("rombel").insert({
+          nama, tingkat_kode: tingkat, kapasitas: kap, tahun_ajaran_id: kelasTA.id
+        });
+        if (error) return gagal(error);
+        $("rNama").value = "";
+        toast("Rombel " + nama + " ditambahkan.");
+        muatKelas();
+      }
+
+      function renderPilihRombelK() {
+        const sel = $("pRombel"), cur = sel.value;
+        sel.innerHTML = rombelK.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
+        if (cur && rombelK.some(r => String(r.id) === cur)) sel.value = cur;
+      }
+
+      function renderPenugasanK() {
+        const rid = Number($("pRombel").value);
+        if (!rid) {
+          $("kPenugasan").innerHTML = "";
+          $("pSimpan").style.display = "none";
+          return;
+        }
+        $("pSimpan").style.display = "";
+        $("kPenugasan").innerHTML = `
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Mapel</th><th>Guru pengajar</th></tr></thead>
+            <tbody>
+              ${mapelK.map(m => `<tr data-mapel="${m.id}">
+                <td>${esc(m.nama)}</td>
+                <td><select class="form-control form-control-sm">${pegawaiOpt(penugasanK[rid + "|" + m.id])}</select></td>
+              </tr>`).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      async function simpanPenugasan() {
+        const rid = Number($("pRombel").value);
+        if (!rid) return;
+
+        const rows = [...$("kPenugasan").querySelectorAll("tr[data-mapel]")].map(tr => ({
+          rombel_id: rid,
+          mapel_id: Number(tr.dataset.mapel),
+          pegawai_id: Number(tr.querySelector("select").value) || null
+        })).filter(x => x.pegawai_id);
+
+        $("pSimpan").disabled = true;
+        const { error: e1 } = await sb.from("penugasan_mapel").delete().eq("rombel_id", rid);
+        let error = e1;
+        if (!error && rows.length) ({ error } = await sb.from("penugasan_mapel").insert(rows));
+        $("pSimpan").disabled = false;
+
+        if (error) return gagal(error);
+        toast("Penugasan tersimpan.");
+        muatKelas();
+      }
+
+      async function cekKesiapan() {
+        if (!kelasTA) return;
+        const { data, error } = await sb.rpc("cek_kesiapan_ta", { p_ta: kelasTA.id });
+        if (error) return gagal(error);
+        const list = data || [];
+        const semua = list.every(x => x.lolos);
+        $("kSiap").innerHTML = `
+          <div class="mt-2">
+            <strong class="${semua ? "total-ok" : "total-bad"}">${semua ? "Siap diaktifkan." : "Belum siap diaktifkan."}</strong>
+            <ul class="small mb-0 mt-1">
+              ${list.map(x => `<li><span class="${x.lolos ? "total-ok" : "total-bad"}">${x.lolos ? "✓" : "✗"}</span>
+                ${esc(x.nama_cek)}: ${esc(x.keterangan)}</li>`).join("")}
+            </ul>
+          </div>`;
+      }
+
+      async function salinPenugasan() {
+        const lain = taListK.filter(t => t.id !== kelasTA.id);
+        if (!lain.length) return peringatan("Belum ada tahun ajaran lain.");
+
+        const r = await Swal.fire({
+          title: "Salin dari TA lain",
+          html: `<p class="small text-muted">Rombel dengan nama yang sama akan disalin: wali kelas dan guru per mapel.
+                 Penugasan yang sudah ada di ${esc(kelasTA.kode)} akan diganti.</p>
+                 <select id="swDari" class="swal2-select">
+                   ${lain.map(t => `<option value="${t.id}">${esc(t.kode)}</option>`).join("")}
+                 </select>`,
+          showCancelButton: true,
+          confirmButtonText: "Salin",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: () => Number(document.getElementById("swDari").value)
+        });
+        if (!r.isConfirmed) return;
+
+        const { data, error } = await sb.rpc("salin_penugasan", { p_dari: r.value, p_ke: kelasTA.id });
+        if (error) return gagal(error);
+        toast("Penugasan disalin untuk " + data + " rombel.");
+        muatKelas();
       }
 
       // ===== BOBOT NILAI =====
@@ -495,6 +791,7 @@
       const TAB = {
         pendaftaran: tabPendaftaran,
         tahun: tabTahun,
+        kelas: tabKelas,
         bobot: tabBobot,
         komponen: tabKomponen,
         aspek: tabAspek,
