@@ -1,5 +1,5 @@
 /* ui.js - Kuttab Al-Kalam
-   Layout AdminLTE 3, pengecekan akses, dan notifikasi (SweetAlert2).
+   Layout AdminLTE 3, pengecekan akses (role_menu), dan notifikasi (SweetAlert2).
    Kunci Supabase hanya ada di file ini. */
 const KUTTAB = (() => {
   const SUPABASE_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
@@ -8,7 +8,8 @@ const KUTTAB = (() => {
 
   const WARNA_TOMBOL = "#1a1a1a";
 
-  // Daftar menu. roles = peran yang boleh melihat. quranSaja = hanya guru yang punya mapel Quran.
+  // Daftar menu. roles = peran default yang boleh melihat (dipakai jika belum ada pengaturan di role_menu).
+  // quranSaja = hanya guru yang punya mapel Quran.
   const MENU = [
     { key: "dashboard", label: "Beranda", href: "dashboard.html", icon: "fa-home", roles: ["admin","kepala","staf","guru"] },
     { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"] },
@@ -89,11 +90,11 @@ const KUTTAB = (() => {
       .select("id, nama_lengkap, peran").eq("auth_user_id", session.user.id).maybeSingle();
     if (error) return tanpaAkses("Gagal memuat akun: " + error.message);
     if (!me) return tanpaAkses("Akun " + session.user.email + " belum terhubung ke data pegawai.");
-    if (roles && !roles.includes(me.peran)) return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
 
-    const { data: sem } = await sb.from("semester")
-      .select("id, nomor, tahun_ajaran_id, tahun_ajaran:tahun_ajaran_id(kode)")
-      .eq("aktif", true).maybeSingle();
+    // Hak akses menu dari tabel role_menu. Jika belum ada atau gagal dibaca, dipakai nilai roles dari MENU.
+    const { data: aksesRows, error: eAkses } = await sb.rpc("akses_saya");
+    const akses = {};
+    if (!eAkses) (aksesRows || []).forEach(r => { akses[r.menu] = r.boleh; });
 
     let punyaQuran = false;
     if (me.peran === "guru") {
@@ -101,9 +102,30 @@ const KUTTAB = (() => {
         .select("mapel:mapel_id(kode)").eq("pegawai_id", me.id);
       punyaQuran = (pm || []).some(x => ["tilawah","tahfidz","kitabah"].includes(x.mapel?.kode));
     }
-    const menu = MENU.filter(m =>
-      m.roles.includes(me.peran) && (!m.quranSaja || me.peran !== "guru" || punyaQuran));
-        // Mode embed: dibuka di dalam dialog, tanpa sidebar dan navbar
+
+    // Aturan akses satu menu: admin selalu boleh; mapel Quran untuk guru; lalu pengaturan role_menu; lalu default roles
+    const bisaMenu = m => {
+      if (me.peran === "admin") return true;
+      if (m.quranSaja && me.peran === "guru" && !punyaQuran) return false;
+      if (Object.prototype.hasOwnProperty.call(akses, m.key)) return akses[m.key];
+      return m.roles.includes(me.peran);
+    };
+
+    const menu = MENU.filter(bisaMenu);
+
+    // Pengecekan halaman: halaman yang ada di menu mengikuti aturan menu, halaman lain memakai roles
+    const menuHalaman = MENU.find(m => m.key === aktif);
+    if (menuHalaman) {
+      if (!bisaMenu(menuHalaman)) return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
+    } else if (roles && !roles.includes(me.peran)) {
+      return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
+    }
+
+    const { data: sem } = await sb.from("semester")
+      .select("id, nomor, tahun_ajaran_id, tahun_ajaran:tahun_ajaran_id(kode)")
+      .eq("aktif", true).maybeSingle();
+
+    // Mode embed: dibuka di dalam dialog, tanpa sidebar dan navbar
     if (new URLSearchParams(location.search).get("embed") === "1") {
       document.body.innerHTML = `<div class="p-2" id="konten"></div>`;
       document.body.style.background = "#e6f4fb";
@@ -114,6 +136,7 @@ const KUTTAB = (() => {
       });
       return;
     }
+
     const sebutan = sem && sem.tahun_ajaran
       ? "TA " + esc(sem.tahun_ajaran.kode) + " · Semester " + (sem.nomor === 1 ? "Ganjil" : "Genap")
       : "Belum ada semester aktif";
@@ -127,7 +150,7 @@ const KUTTAB = (() => {
               <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
             </li>
           </ul>
-            <ul class="navbar-nav ml-auto align-items-center">
+          <ul class="navbar-nav ml-auto align-items-center">
             <li class="nav-item">
               <a class="nav-link d-flex align-items-center btn btn-outline-primary" href="profil.html" title="Profil saya">
                 <span class="profil-ikon mr-2"><i class="fas fa-user-circle"></i></span>
