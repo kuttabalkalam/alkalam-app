@@ -14,7 +14,6 @@
   .tabel-wrap td, .tabel-wrap th { white-space: nowrap; vertical-align: middle; }
   .tabel-wrap td.nama { white-space: normal; min-width: 170px; }
   .tabel-wrap textarea.isi { min-width: 240px; min-height: 72px; font-size: 14px; }
-  .info-kosong { font-size: 12px; color: #6c757d; }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -83,7 +82,7 @@
 
             <div class="form-row align-items-end" id="wrapJumlah" style="display:none">
               <div class="col-6 col-md-3 mb-2">
-                <label class="small mb-1">Jumlah ujian harian minimal 1</label>
+                <label class="small mb-1">Jumlah ujian harian (minimal 1)</label>
                 <input id="jumlah" type="number" min="1" max="10" value="1" class="form-control">
               </div>
               <div class="col-6 col-md-3 mb-2">
@@ -100,7 +99,8 @@
           </div>
         </div>
         <div class="tabel-wrap" id="tabel"></div>
-        <button class="btn btn-kuning mt-2" id="simpan" style="display:none"><i class="fas fa-save"></i> Simpan</button>`;
+        <button class="btn btn-kuning mt-2" id="simpan" style="display:none"><i class="fas fa-save"></i> Simpan</button>
+        <button class="btn btn-outline-dark mt-2 ml-1" id="btnCetak" style="display:none"><i class="fas fa-file-pdf"></i> Cetak Formulir (PDF)</button>`;
 
       const $ = id => document.getElementById(id);
       const rombelSel = $("rombel"), mapelSel = $("mapel"), modeSel = $("mode"), jumlahIn = $("jumlah");
@@ -108,12 +108,15 @@
       let santri = [], kolom = [], nilaiLama = {}, akhir = {}, aspek = [], deskLama = {};
       let mapelId = null, mapelKode = "";
       let punyaUjian = false, belumDiatur = false, jumlahAktif = 1;
+      let ujianKomponenId = null;
+      let ibadahLama = {};
 
       rombelSel.innerHTML = rombelOpts.map(([id, nama]) => `<option value="${id}">${esc(nama)}</option>`).join("");
 
       const info = t => {
         $("tabel").innerHTML = "";
         $("simpan").style.display = "none";
+        $("btnCetak").style.display = "none";
         $("info").textContent = t || "";
       };
 
@@ -136,6 +139,7 @@
       $("simpan").onclick = simpan;
       $("btnJumlah").onclick = simpanJumlah;
       $("btnRekap").onclick = bukaRekap;
+      $("btnCetak").onclick = bukaCetak;
 
       isiMapel();
       gantiMode();
@@ -165,6 +169,102 @@
         document.getElementById("iframeRekap").src =
           `rekap-nilai.html?embed=1&rombel=${rid}&mapel=${mid}`;
         jQuery("#modalRekap").modal("show");
+      }
+
+      // ===== FORMULIR CETAK (cadangan manual) =====
+      const CSS_FORM = `
+        @page { size: A4 landscape; margin: 10mm; }
+        body { font-family: Arial, sans-serif; color: #111; font-size: 11px; margin: 0; }
+        .kop { display: block; width: 100%; margin: 0; }
+        h3 { text-align: center; font-size: 14px; margin: 6px 0 4px; }
+        .meta { font-size: 11px; margin-bottom: 6px; }
+        .catatan { font-size: 10px; color: #444; margin-bottom: 6px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+        th { font-weight: bold; }
+        td.nama, th.nama { text-align: left; }
+        .ttd { margin-top: 8mm; display: flex; justify-content: flex-end; font-size: 11px; }
+        .ttd > div { width: 80mm; text-align: center; }
+      `;
+
+      function htmlFormulir() {
+        const isIbadah = mapelKode === "ibadah";
+        const heads = isIbadah
+          ? IBADAH_KOLOM.map(([, l]) => l)
+          : kolom.map(k => k.label);
+
+        // Nilai yang sudah tersimpan ikut tercetak. Yang kosong dibiarkan kosong untuk diisi tangan.
+        const nilaiSel = (s, idx) => {
+          let v;
+          if (isIbadah) {
+            v = (ibadahLama[s.id] || {})[IBADAH_KOLOM[idx][0]];
+          } else {
+            const k = kolom[idx];
+            v = nilaiLama[s.id + "|" + k.komponenId + "|" + k.item];
+          }
+          return v != null ? esc(String(v)) : "";
+        };
+
+        const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
+        const mapelNama = mapelSel.selectedOptions[0] ? mapelSel.selectedOptions[0].textContent : "";
+        const semLabel = sem.nomor === 1 ? "Ganjil" : "Genap";
+        const judul = isIbadah ? "FORMULIR NILAI IBADAH" : "FORMULIR NILAI " + mapelNama.toUpperCase();
+
+        const baris = santri.map((s, i) => `<tr>
+          <td>${i + 1}</td>
+          <td>${esc(s.nis || "")}</td>
+          <td class="nama">${esc(s.nama_lengkap)}</td>
+          ${heads.map((_, idx) => `<td>${nilaiSel(s, idx)}</td>`).join("")}
+        </tr>`).join("");
+
+        return `
+          <img class="kop" src="kop.png" alt="">
+          <h3>${esc(judul)}</h3>
+          <div class="meta">
+            Kelas: <b>${esc(kelas)}</b> &nbsp;|&nbsp;
+            Semester ${semLabel} TA ${esc(sem.tahun_ajaran.kode)} &nbsp;|&nbsp;
+            Guru: <b>${esc(me.nama_lengkap)}</b>
+          </div>
+          <div class="catatan">
+            Formulir cadangan. Kolom yang berisi adalah nilai yang tersimpan di sistem. Kolom kosong belum diisi.
+            Urutan kolom sama dengan tabel input nilai.
+          </div>
+          <table>
+            <thead><tr>
+              <th>No</th><th>NIS</th><th class="nama">Nama</th>
+              ${heads.map(h => `<th>${esc(h)}</th>`).join("")}
+            </tr></thead>
+            <tbody>${baris}</tbody>
+          </table>
+          <div class="ttd">
+            <div>
+              Tangerang Selatan, ____________<br><br><br><br>
+              ( ........................................ )<br>
+              Guru Mapel
+            </div>
+          </div>`;
+      }
+
+      function bukaCetak() {
+        if (!santri.length) return peringatan("Tampilkan data terlebih dahulu.");
+        const w = window.open("", "_blank");
+        if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+
+        w.document.open();
+        w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Formulir Nilai</title>
+<base href="${location.href}">
+<style>${CSS_FORM}</style>
+</head>
+<body>
+${htmlFormulir()}
+</body>
+</html>`);
+        w.document.close();
+        w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
       async function tampil() {
@@ -210,6 +310,7 @@
           .sort((a, b) => a.urutan - b.urutan);
         const ujianK = komponen.find(k => k.kode === "ujian_periodik");
         punyaUjian = !!ujianK;
+        ujianKomponenId = ujianK ? ujianK.id : null;
 
         nilaiLama = {};
         (nl.data || []).forEach(n => nilaiLama[n.santri_id + "|" + n.komponen_id + "|" + n.item] = n.nilai);
@@ -270,11 +371,12 @@
           </table>`;
 
         $("simpan").style.display = "inline-block";
+        $("btnCetak").style.display = "inline-block";
 
         let t = santri.length + " santri. ";
         if (!punyaUjian) t += "Mapel ini tidak memakai ujian harian. ";
         else if (belumDiatur) t += "Jumlah ujian harian belum diatur. Tentukan di kotak jumlah lalu klik Simpan jumlah. ";
-        t += "Kosong berarti tidak dihitung. Isi 0 bila ulangan dilakukan dan nilainya nol.";
+        t += "Kosong berarti belum diisi. Isi 0 bila nilainya nol.";
         $("info").textContent = t;
       }
 
@@ -282,6 +384,7 @@
       async function simpanJumlah() {
         const n = Number(jumlahIn.value);
         if (!Number.isInteger(n) || n < 1 || n > 10) return peringatan("Jumlah ujian harian harus 1 sampai 10.");
+
         const btn = $("btnJumlah");
         btn.disabled = true;
         const { error } = await sb.rpc("set_jumlah_ujian_harian", {
@@ -319,6 +422,7 @@
 
         const lama = {};
         (data || []).forEach(d => lama[d.santri_id] = d);
+        ibadahLama = lama;
 
         $("tabel").innerHTML = `
           <table class="table table-sm table-bordered bg-white">
@@ -359,12 +463,14 @@
 
         $("wrapJumlah").style.display = "none";
         $("simpan").style.display = "inline-block";
+        $("btnCetak").style.display = "inline-block";
         $("info").textContent = santri.length + " santri. Kosongkan kolom yang tidak dinilai. Nilai ibadah dihitung dari rata-rata kolom yang terisi.";
       }
 
       // ===== MODE DESKRIPSI =====
       async function tampilDeskripsi() {
         $("wrapJumlah").style.display = "none";
+        $("btnCetak").style.display = "none";
 
         const { data: asp, error: e1 } = await sb.from("aspek_deskripsi")
           .select("id, nama, urutan").eq("mapel_id", mapelId).eq("aktif", true).order("urutan");
@@ -463,6 +569,22 @@
           return peringatan("Ada " + dikosongkan.length + " kotak yang sudah pernah berisi nilai tetapi dikosongkan. " +
             "Isi 0 jika nilainya nol, atau minta admin untuk menghapusnya.");
         }
+
+        // Jika mapel memakai ujian harian, setiap santri wajib punya minimal satu nilai ujian
+        if (ujianKomponenId && jumlahAktif >= 1) {
+          const punya = new Set();
+          rows.forEach(r => { if (r.komponen_id === ujianKomponenId) punya.add(r.santri_id); });
+          Object.keys(nilaiLama).forEach(k => {
+            const [sid, kid] = k.split("|");
+            if (Number(kid) === ujianKomponenId && nilaiLama[k] != null) punya.add(Number(sid));
+          });
+          const kurang = santri.filter(s => !punya.has(s.id));
+          if (kurang.length) {
+            return peringatan("Setiap santri wajib punya minimal satu nilai ujian harian. Belum ada: " +
+              kurang.map(s => s.nama_lengkap).join(", ") + ".");
+          }
+        }
+
         if (!rows.length) return peringatan("Belum ada nilai yang diisi.");
 
         const { error } = await sb.from("nilai").upsert(rows,
