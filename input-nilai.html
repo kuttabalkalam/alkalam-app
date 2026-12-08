@@ -213,7 +213,7 @@
         if (!santriC.length) { peringatan("Belum ada santri di kelas ini."); return null; }
         const ids = santriC.map(s => s.id);
 
-        const [bn, at, nl, ib] = await Promise.all([
+             const [bn, at, nl, ib, ut, ul] = await Promise.all([
           sb.from("bobot_nilai").select("mapel_id, komponen_id, bobot, komponen:komponen_id(kode, nama, urutan)")
             .in("mapel_id", mids),
           sb.from("ujian_harian_atur").select("mapel_id, jumlah")
@@ -221,8 +221,13 @@
           sb.from("nilai").select("santri_id, mapel_id, komponen_id, item, nilai")
             .eq("semester_id", sem.id).in("mapel_id", mids).in("santri_id", ids),
           sb.from("ibadah_penyusun").select("santri_id, praktik_sholat, praktik_wudhu, hafalan_hadits, hafalan_doa")
-            .eq("semester_id", sem.id).in("santri_id", ids)
+            .eq("semester_id", sem.id).in("santri_id", ids),
+          sb.from("uas_koreksi").select("santri_id, mapel_id, skor")
+            .eq("semester_id", sem.id).in("mapel_id", mids).in("santri_id", ids),
+          sb.from("uas_lisan").select("santri_id, mapel_id, skor")
+            .eq("semester_id", sem.id).in("mapel_id", mids).in("santri_id", ids)
         ]);
+        for (const r of [bn, at, nl, ib, ut, ul]) if (r.error) { gagal(r.error); return null; }
         for (const r of [bn, at, nl, ib]) if (r.error) { gagal(r.error); return null; }
 
         const jumlahMap = {};
@@ -231,7 +236,7 @@
         const komponenMap = {};
         (bn.data || []).forEach(b => {
           if (!b.komponen || Number(b.bobot) <= 0) return;
-          if (["kehadiran", "uas"].includes(b.komponen.kode)) return;
+          if (b.komponen.kode === "kehadiran") return;
           (komponenMap[b.mapel_id] ||= []).push({ id: b.komponen_id, ...b.komponen });
         });
 
@@ -240,7 +245,9 @@
 
         const ibadahMap = {};
         (ib.data || []).forEach(d => ibadahMap[d.santri_id] = d);
-
+        const uasTulisMap = {}, uasLisanMap = {};
+        (ut.data || []).forEach(u => uasTulisMap[u.santri_id + "|" + u.mapel_id] = u.skor);
+        (ul.data || []).forEach(u => uasLisanMap[u.santri_id + "|" + u.mapel_id] = u.skor);
         // Susun bagian per mapel
         const bagian = [];
         mapelDiajar.forEach(m => {
@@ -263,6 +270,10 @@
               for (let i = 1; i <= jumlah; i++) {
                 kolomM.push({ komponenId: k.id, item: String(i), label: (pakaiNilai ? "Nilai " : "Ujian ") + i });
               }
+            } else if (k.kode === "uas" && m.kode === "iman") {
+              // Iman: skor tertulis dan lisan dicetak terpisah sebelum dirata-rata
+              kolomM.push({ sumber: "uas_tulis", label: "UAS Tertulis" });
+              kolomM.push({ sumber: "uas_lisan", label: "UAS Lisan" });
             } else {
               kolomM.push({ komponenId: k.id, item: "", label: k.nama });
             }
@@ -273,9 +284,11 @@
         if (!bagian.length) { peringatan("Mapel di kelas ini belum punya komponen nilai."); return null; }
 
         const nilaiSel = (sid, b, k) => {
-          const v = b.tipe === "ibadah"
-            ? (ibadahMap[sid] || {})[k.key]
-            : nilaiMap[sid + "|" + b.mapel.id + "|" + k.komponenId + "|" + k.item];
+          let v;
+          if (b.tipe === "ibadah") v = (ibadahMap[sid] || {})[k.key];
+          else if (k.sumber === "uas_tulis") v = uasTulisMap[sid + "|" + b.mapel.id];
+          else if (k.sumber === "uas_lisan") v = uasLisanMap[sid + "|" + b.mapel.id];
+          else v = nilaiMap[sid + "|" + b.mapel.id + "|" + k.komponenId + "|" + k.item];
           return v != null ? esc(String(v)) : "";
         };
 
