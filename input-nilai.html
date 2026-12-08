@@ -14,6 +14,7 @@
   .tabel-wrap td, .tabel-wrap th { white-space: nowrap; vertical-align: middle; }
   .tabel-wrap td.nama { white-space: normal; min-width: 170px; }
   .tabel-wrap textarea.isi { min-width: 240px; min-height: 72px; font-size: 14px; }
+  .info-kosong { font-size: 12px; color: #6c757d; }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -36,6 +37,7 @@
         return;
       }
       const ganjil = sem.nomor === 1;
+      const admin = me.peran === "admin";
 
       const { data: pm, error } = await sb.from("penugasan_mapel")
         .select("rombel_id, pegawai_id, rombel:rombel_id(id, nama, tahun_ajaran_id), mapel:mapel_id(id, kode, nama, urutan)");
@@ -44,7 +46,7 @@
       const penugasan = (pm || []).filter(x =>
         x.rombel && x.mapel &&
         x.rombel.tahun_ajaran_id === sem.tahun_ajaran_id &&
-        (me.peran === "admin" || x.pegawai_id === me.id));
+        (admin || x.pegawai_id === me.id));
 
       const rombelMap = new Map();
       penugasan.forEach(x => rombelMap.set(x.rombel_id, x.rombel.nama));
@@ -74,14 +76,23 @@
                 <label class="small mb-1">Mapel</label>
                 <select id="mapel" class="form-control"></select>
               </div>
-              <div class="col-6 col-md-2 mb-2" id="wrapJumlah">
-                <label class="small mb-1">Jumlah ujian</label>
-                <input id="jumlah" type="number" min="1" max="10" value="1" class="form-control">
-              </div>
-              <div class="col-6 col-md-1 mb-2">
+              <div class="col-12 col-md-1 mb-2">
                 <button class="btn btn-kuning btn-block" id="tampil" title="Tampilkan"><i class="fas fa-search"></i></button>
               </div>
             </div>
+
+            <div class="form-row align-items-end" id="wrapJumlah" style="display:none">
+              <div class="col-6 col-md-3 mb-2">
+                <label class="small mb-1">Jumlah ujian harian (0 = tidak ada)</label>
+                <input id="jumlah" type="number" min="0" max="10" value="1" class="form-control">
+              </div>
+              <div class="col-6 col-md-3 mb-2">
+                <button class="btn btn-outline-dark btn-block" id="btnJumlah" type="button">
+                  <i class="fas fa-save"></i> Simpan jumlah
+                </button>
+              </div>
+            </div>
+
             <p class="text-muted small mb-0" id="info"></p>
             <button class="btn btn-outline-dark btn-sm mt-2" id="btnRekap" type="button">
               <i class="fas fa-table"></i> Lihat Rekap Nilai
@@ -96,6 +107,7 @@
 
       let santri = [], kolom = [], nilaiLama = {}, akhir = {}, aspek = [], deskLama = {};
       let mapelId = null, mapelKode = "";
+      let punyaUjian = false, belumDiatur = false, jumlahAktif = 1;
 
       rombelSel.innerHTML = rombelOpts.map(([id, nama]) => `<option value="${id}">${esc(nama)}</option>`).join("");
 
@@ -113,16 +125,16 @@
       }
 
       function gantiMode() {
-        $("wrapJumlah").style.display = modeSel.value === "nilai" ? "" : "none";
+        if (modeSel.value !== "nilai") $("wrapJumlah").style.display = "none";
         info("");
       }
 
       rombelSel.onchange = () => { isiMapel(); info(""); };
       mapelSel.onchange = () => info("");
       modeSel.onchange = gantiMode;
-      jumlahIn.onchange = () => { if (modeSel.value === "nilai" && santri.length) tampil(); };
       $("tampil").onclick = tampil;
       $("simpan").onclick = simpan;
+      $("btnJumlah").onclick = simpanJumlah;
       $("btnRekap").onclick = bukaRekap;
 
       isiMapel();
@@ -177,25 +189,48 @@
 
       // ===== MODE NILAI =====
       async function tampilNilai() {
+        const rid = Number(rombelSel.value);
         const ids = santri.map(s => s.id);
 
-        const { data: bn, error: e1 } = await sb.from("bobot_nilai")
-          .select("komponen_id, komponen:komponen_id(kode, nama, urutan)")
-          .eq("mapel_id", mapelId);
-        if (e1) return gagal(e1);
+        const [bn, nl, na, at] = await Promise.all([
+          sb.from("bobot_nilai").select("komponen_id, bobot, komponen:komponen_id(kode, nama, urutan)")
+            .eq("mapel_id", mapelId),
+          sb.from("nilai").select("santri_id, komponen_id, item, nilai")
+            .eq("semester_id", sem.id).eq("mapel_id", mapelId).in("santri_id", ids),
+          sb.from("nilai_akhir").select("santri_id, nilai_akhir, nilai_rapor")
+            .eq("semester_id", sem.id).eq("mapel_id", mapelId).in("santri_id", ids),
+          sb.from("ujian_harian_atur").select("jumlah")
+            .eq("semester_id", sem.id).eq("rombel_id", rid).eq("mapel_id", mapelId).maybeSingle()
+        ]);
+        for (const r of [bn, nl, na, at]) if (r.error) return gagal(r.error);
 
-        const komponen = (bn || [])
-          .filter(b => b.komponen && !["kehadiran", "uas"].includes(b.komponen.kode))
+        const komponen = (bn.data || [])
+          .filter(b => b.komponen && Number(b.bobot) > 0 && !["kehadiran", "uas"].includes(b.komponen.kode))
           .map(b => ({ id: b.komponen_id, ...b.komponen }))
           .sort((a, b) => a.urutan - b.urutan);
+        const ujianK = komponen.find(k => k.kode === "ujian_periodik");
+        punyaUjian = !!ujianK;
+
+        nilaiLama = {};
+        (nl.data || []).forEach(n => nilaiLama[n.santri_id + "|" + n.komponen_id + "|" + n.item] = n.nilai);
+        akhir = {};
+        (na.data || []).forEach(a => akhir[a.santri_id] = a);
+
+        // Jika belum diatur guru, pakai nomor ujian tertinggi yang sudah ada (minimal 1)
+        const terbesar = ujianK
+          ? Math.max(0, ...(nl.data || [])
+              .filter(n => n.komponen_id === ujianK.id && /^\d+$/.test(n.item))
+              .map(n => Number(n.item)))
+          : 0;
+        belumDiatur = !at.data;
+        jumlahAktif = at.data ? at.data.jumlah : Math.max(terbesar, 1);
 
         // Tahfidz dan tilawah memakai label "Nilai", mapel lain memakai "Ujian"
         const pakaiNilai = ["tahfidz", "tilawah"].includes(mapelKode);
-        const jumlah = Math.min(10, Math.max(1, Number(jumlahIn.value) || 1));
         kolom = [];
         komponen.forEach(k => {
           if (k.kode === "ujian_periodik") {
-            for (let i = 1; i <= jumlah; i++) {
+            for (let i = 1; i <= jumlahAktif; i++) {
               kolom.push({ komponenId: k.id, item: String(i), label: (pakaiNilai ? "Nilai " : "Ujian ") + i });
             }
           } else {
@@ -203,19 +238,8 @@
           }
         });
 
-        const [nl, na] = await Promise.all([
-          sb.from("nilai").select("santri_id, komponen_id, item, nilai")
-            .eq("semester_id", sem.id).eq("mapel_id", mapelId).in("santri_id", ids),
-          sb.from("nilai_akhir").select("santri_id, nilai_akhir, nilai_rapor")
-            .eq("semester_id", sem.id).eq("mapel_id", mapelId).in("santri_id", ids)
-        ]);
-        if (nl.error) return gagal(nl.error);
-        if (na.error) return gagal(na.error);
-
-        nilaiLama = {};
-        (nl.data || []).forEach(n => nilaiLama[n.santri_id + "|" + n.komponen_id + "|" + n.item] = n.nilai);
-        akhir = {};
-        (na.data || []).forEach(a => akhir[a.santri_id] = a);
+        $("wrapJumlah").style.display = punyaUjian ? "" : "none";
+        jumlahIn.value = jumlahAktif;
 
         renderNilai();
       }
@@ -244,8 +268,32 @@
               }).join("")}
             </tbody>
           </table>`;
+
         $("simpan").style.display = "inline-block";
-        $("info").textContent = santri.length + " santri. Isi nilai dalam skala 0 sampai 100, lalu simpan.";
+
+        let t = santri.length + " santri. ";
+        if (!punyaUjian) t += "Mapel ini tidak memakai ujian harian. ";
+        else if (belumDiatur) t += "Jumlah ujian harian belum diatur. Tentukan di kotak jumlah lalu klik Simpan jumlah. ";
+        else if (jumlahAktif === 0) t += "Jumlah ujian harian 0: mapel ini tidak punya ujian harian. ";
+        t += "Kosong berarti tidak dihitung. Isi 0 bila ulangan dilakukan dan nilainya nol.";
+        $("info").textContent = t;
+      }
+
+      // Guru atau admin menentukan jumlah ujian harian untuk kelas dan mapel ini
+      async function simpanJumlah() {
+        const n = Number(jumlahIn.value);
+        if (!Number.isInteger(n) || n < 0 || n > 10) return peringatan("Jumlah ujian harian harus 0 sampai 10.");
+
+        const btn = $("btnJumlah");
+        btn.disabled = true;
+        const { error } = await sb.rpc("set_jumlah_ujian_harian", {
+          p_rombel: Number(rombelSel.value), p_mapel: mapelId, p_jumlah: n
+        });
+        btn.disabled = false;
+        if (error) return peringatan(error.message);
+
+        toast("Jumlah ujian harian " + n + " tersimpan.");
+        tampil();
       }
 
       // ===== MODE IBADAH (empat penyusun, nilai = rata-rata kolom yang terisi) =====
@@ -311,12 +359,15 @@
           };
         });
 
+        $("wrapJumlah").style.display = "none";
         $("simpan").style.display = "inline-block";
         $("info").textContent = santri.length + " santri. Kosongkan kolom yang tidak dinilai. Nilai ibadah dihitung dari rata-rata kolom yang terisi.";
       }
 
       // ===== MODE DESKRIPSI =====
       async function tampilDeskripsi() {
+        $("wrapJumlah").style.display = "none";
+
         const { data: asp, error: e1 } = await sb.from("aspek_deskripsi")
           .select("id, nama, urutan").eq("mapel_id", mapelId).eq("aktif", true).order("urutan");
         if (e1) return gagal(e1);
@@ -368,21 +419,35 @@
       }
 
       async function simpanNilai() {
-        const rows = [], salah = [];
+        const rows = [], salah = [], dikosongkan = [];
+
         document.querySelectorAll("#tabel input[data-santri]").forEach(inp => {
           inp.classList.remove("is-invalid");
+          const sid = Number(inp.dataset.santri);
+          const kid = Number(inp.dataset.komponen);
+          const item = inp.dataset.item;
           const v = inp.value.trim();
-          if (v === "") return;
+
+          if (v === "") {
+            // Kotak yang sudah pernah berisi tidak boleh dikosongkan, agar tidak ada nilai yang hilang diam-diam
+            if (nilaiLama[sid + "|" + kid + "|" + item] != null) {
+              inp.classList.add("is-invalid");
+              dikosongkan.push(inp);
+            }
+            return;
+          }
+
           const n = Number(v);
-          if (isNaN(n) || n < 0 || n > 100) {
+          if (!Number.isFinite(n) || n < 0 || n > 100) {
             inp.classList.add("is-invalid");
             salah.push(inp);
             return;
           }
+
           rows.push({
-            santri_id: Number(inp.dataset.santri),
-            komponen_id: Number(inp.dataset.komponen),
-            item: inp.dataset.item,
+            santri_id: sid,
+            komponen_id: kid,
+            item,
             nilai: n,
             semester_id: sem.id,
             mapel_id: mapelId,
@@ -394,6 +459,11 @@
         if (salah.length) {
           salah[0].focus();
           return peringatan("Ada nilai di luar 0 sampai 100. Kotak merah perlu diperbaiki.");
+        }
+        if (dikosongkan.length) {
+          dikosongkan[0].focus();
+          return peringatan("Ada " + dikosongkan.length + " kotak yang sudah pernah berisi nilai tetapi dikosongkan. " +
+            "Isi 0 jika nilainya nol, atau minta admin untuk menghapusnya.");
         }
         if (!rows.length) return peringatan("Belum ada nilai yang diisi.");
 
@@ -414,7 +484,7 @@
           const v = inp.value.trim();
           if (v === "") { per[sid][inp.dataset.kolom] = null; return; }
           const n = Number(v);
-          if (isNaN(n) || n < 0 || n > 100) {
+          if (!Number.isFinite(n) || n < 0 || n > 100) {
             inp.classList.add("is-invalid");
             salah.push(inp);
             return;
