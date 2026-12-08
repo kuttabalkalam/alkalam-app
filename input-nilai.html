@@ -93,14 +93,18 @@
             </div>
 
             <p class="text-muted small mb-0" id="info"></p>
-            <button class="btn btn-outline-dark btn-sm mt-2" id="btnRekap" type="button">
-              <i class="fas fa-table"></i> Lihat Rekap Nilai
-            </button>
+            <div class="mt-2">
+              <button class="btn btn-outline-dark btn-sm" id="btnRekap" type="button">
+                <i class="fas fa-table"></i> Lihat Rekap Nilai
+              </button>
+              <button class="btn btn-outline-dark btn-sm ml-1" id="btnCetak" type="button">
+                <i class="fas fa-file-pdf"></i> Cetak semua mapel (PDF)
+              </button>
+            </div>
           </div>
         </div>
         <div class="tabel-wrap" id="tabel"></div>
-        <button class="btn btn-kuning mt-2" id="simpan" style="display:none"><i class="fas fa-save"></i> Simpan</button>
-        <button class="btn btn-outline-dark mt-2 ml-1" id="btnCetak" style="display:none"><i class="fas fa-file-pdf"></i> Cetak Formulir (PDF)</button>`;
+        <button class="btn btn-kuning mt-2" id="simpan" style="display:none"><i class="fas fa-save"></i> Simpan</button>`;
 
       const $ = id => document.getElementById(id);
       const rombelSel = $("rombel"), mapelSel = $("mapel"), modeSel = $("mode"), jumlahIn = $("jumlah");
@@ -116,7 +120,6 @@
       const info = t => {
         $("tabel").innerHTML = "";
         $("simpan").style.display = "none";
-        $("btnCetak").style.display = "none";
         $("info").textContent = t || "";
       };
 
@@ -171,84 +174,166 @@
         jQuery("#modalRekap").modal("show");
       }
 
-      // ===== FORMULIR CETAK (cadangan manual) =====
+      // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih, portrait =====
       const CSS_FORM = `
-        @page { size: A4 landscape; margin: 10mm; }
-        body { font-family: Arial, sans-serif; color: #111; font-size: 11px; margin: 0; }
+        @page { size: A4 portrait; margin: 12mm; }
+        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
         .kop { display: block; width: 100%; margin: 0; }
-        h3 { text-align: center; font-size: 14px; margin: 6px 0 4px; }
-        .meta { font-size: 11px; margin-bottom: 6px; }
-        .catatan { font-size: 10px; color: #444; margin-bottom: 6px; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #000; padding: 4px 5px; text-align: center; vertical-align: middle; }
+        h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
+        .meta { font-size: 10px; margin-bottom: 6px; }
+        .catatan { font-size: 9px; color: #444; margin-bottom: 6px; }
+        .mapel { margin-top: 8px; page-break-inside: avoid; }
+        .mapel h4 { font-size: 11px; margin: 0 0 3px; border-bottom: 1px solid #000; padding-bottom: 2px; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; font-size: 9px; word-wrap: break-word; }
         th { font-weight: bold; }
         td.nama, th.nama { text-align: left; }
-        .ttd { margin-top: 8mm; display: flex; justify-content: flex-end; font-size: 11px; }
-        .ttd > div { width: 80mm; text-align: center; }
+        .ttd { margin-top: 8mm; display: flex; justify-content: flex-end; font-size: 10px; page-break-inside: avoid; }
+        .ttd > div { width: 70mm; text-align: center; }
       `;
 
-      function htmlFormulir() {
-        const isIbadah = mapelKode === "ibadah";
-        const heads = isIbadah
-          ? IBADAH_KOLOM.map(([, l]) => l)
-          : kolom.map(k => k.label);
+      async function htmlFormulirSemua() {
+        const rid = Number(rombelSel.value);
+        const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
+        const semLabel = sem.nomor === 1 ? "Ganjil" : "Genap";
 
-        // Nilai yang sudah tersimpan ikut tercetak. Yang kosong dibiarkan kosong untuk diisi tangan.
-        const nilaiSel = (s, idx) => {
-          let v;
-          if (isIbadah) {
-            v = (ibadahLama[s.id] || {})[IBADAH_KOLOM[idx][0]];
-          } else {
-            const k = kolom[idx];
-            v = nilaiLama[s.id + "|" + k.komponenId + "|" + k.item];
+        // Hanya mapel yang diajarkan akun ini di kelas terpilih (admin melihat semua)
+        const mapelDiajar = [...new Map(
+          penugasan.filter(x => x.rombel_id === rid).map(x => [x.mapel.id, x.mapel])
+        ).values()].sort((a, b) => a.urutan - b.urutan);
+        if (!mapelDiajar.length) { peringatan("Anda tidak punya mapel di kelas ini."); return null; }
+        const mids = mapelDiajar.map(m => m.id);
+
+        const { data: kr, error: e1 } = await sb.from("keanggotaan_rombel")
+          .select("santri:santri_id(id, nis, nama_lengkap)")
+          .eq("rombel_id", rid).eq("tahun_ajaran_id", sem.tahun_ajaran_id);
+        if (e1) { gagal(e1); return null; }
+        const santriC = (kr || []).map(x => x.santri).filter(Boolean)
+          .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap));
+        if (!santriC.length) { peringatan("Belum ada santri di kelas ini."); return null; }
+        const ids = santriC.map(s => s.id);
+
+        const [bn, at, nl, ib] = await Promise.all([
+          sb.from("bobot_nilai").select("mapel_id, komponen_id, bobot, komponen:komponen_id(kode, nama, urutan)")
+            .in("mapel_id", mids),
+          sb.from("ujian_harian_atur").select("mapel_id, jumlah")
+            .eq("semester_id", sem.id).eq("rombel_id", rid).in("mapel_id", mids),
+          sb.from("nilai").select("santri_id, mapel_id, komponen_id, item, nilai")
+            .eq("semester_id", sem.id).in("mapel_id", mids).in("santri_id", ids),
+          sb.from("ibadah_penyusun").select("santri_id, praktik_sholat, praktik_wudhu, hafalan_hadits, hafalan_doa")
+            .eq("semester_id", sem.id).in("santri_id", ids)
+        ]);
+        for (const r of [bn, at, nl, ib]) if (r.error) { gagal(r.error); return null; }
+
+        const jumlahMap = {};
+        (at.data || []).forEach(a => jumlahMap[a.mapel_id] = a.jumlah);
+
+        const komponenMap = {};
+        (bn.data || []).forEach(b => {
+          if (!b.komponen || Number(b.bobot) <= 0) return;
+          if (["kehadiran", "uas"].includes(b.komponen.kode)) return;
+          (komponenMap[b.mapel_id] ||= []).push({ id: b.komponen_id, ...b.komponen });
+        });
+
+        const nilaiMap = {};
+        (nl.data || []).forEach(n => nilaiMap[n.santri_id + "|" + n.mapel_id + "|" + n.komponen_id + "|" + n.item] = n.nilai);
+
+        const ibadahMap = {};
+        (ib.data || []).forEach(d => ibadahMap[d.santri_id] = d);
+
+        // Susun bagian per mapel
+        const bagian = [];
+        mapelDiajar.forEach(m => {
+          if (m.kode === "ibadah") {
+            bagian.push({ mapel: m, tipe: "ibadah", kolom: IBADAH_KOLOM.map(([k, l]) => ({ key: k, label: l })) });
+            return;
           }
+          const komp = (komponenMap[m.id] || []).sort((a, b) => a.urutan - b.urutan);
+          if (!komp.length) return;
+
+          const pakaiNilai = ["tahfidz", "tilawah"].includes(m.kode);
+          const terbesar = Math.max(0, ...(nl.data || [])
+            .filter(n => n.mapel_id === m.id && /^\d+$/.test(n.item || ""))
+            .map(n => Number(n.item)));
+          const jumlah = Math.max(jumlahMap[m.id] ?? 1, terbesar, 1);
+
+          const kolomM = [];
+          komp.forEach(k => {
+            if (k.kode === "ujian_periodik") {
+              for (let i = 1; i <= jumlah; i++) {
+                kolomM.push({ komponenId: k.id, item: String(i), label: (pakaiNilai ? "Nilai " : "Ujian ") + i });
+              }
+            } else {
+              kolomM.push({ komponenId: k.id, item: "", label: k.nama });
+            }
+          });
+          bagian.push({ mapel: m, tipe: "nilai", kolom: kolomM });
+        });
+
+        if (!bagian.length) { peringatan("Mapel di kelas ini belum punya komponen nilai."); return null; }
+
+        const nilaiSel = (sid, b, k) => {
+          const v = b.tipe === "ibadah"
+            ? (ibadahMap[sid] || {})[k.key]
+            : nilaiMap[sid + "|" + b.mapel.id + "|" + k.komponenId + "|" + k.item];
           return v != null ? esc(String(v)) : "";
         };
 
-        const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
-        const mapelNama = mapelSel.selectedOptions[0] ? mapelSel.selectedOptions[0].textContent : "";
-        const semLabel = sem.nomor === 1 ? "Ganjil" : "Genap";
-        const judul = isIbadah ? "FORMULIR NILAI IBADAH" : "FORMULIR NILAI " + mapelNama.toUpperCase();
-
-        const baris = santri.map((s, i) => `<tr>
-          <td>${i + 1}</td>
-          <td>${esc(s.nis || "")}</td>
-          <td class="nama">${esc(s.nama_lengkap)}</td>
-          ${heads.map((_, idx) => `<td>${nilaiSel(s, idx)}</td>`).join("")}
-        </tr>`).join("");
+        const bagianHtml = bagian.map((b, bi) => `
+          <div class="mapel">
+            <h4>${bi + 1}. ${esc(b.mapel.nama)}</h4>
+            <table>
+              <colgroup>
+                <col style="width:7mm"><col style="width:17mm"><col style="width:42mm">
+                ${b.kolom.map(() => "<col>").join("")}
+              </colgroup>
+              <thead><tr>
+                <th>No</th><th>NIS</th><th class="nama">Nama</th>
+                ${b.kolom.map(k => `<th>${esc(k.label)}</th>`).join("")}
+              </tr></thead>
+              <tbody>
+                ${santriC.map((s, i) => `<tr>
+                  <td>${i + 1}</td>
+                  <td>${esc(s.nis || "")}</td>
+                  <td class="nama">${esc(s.nama_lengkap)}</td>
+                  ${b.kolom.map(k => `<td>${nilaiSel(s.id, b, k)}</td>`).join("")}
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`).join("");
 
         return `
           <img class="kop" src="kop.png" alt="">
-          <h3>${esc(judul)}</h3>
+          <h3>FORMULIR NILAI</h3>
           <div class="meta">
             Kelas: <b>${esc(kelas)}</b> &nbsp;|&nbsp;
             Semester ${semLabel} TA ${esc(sem.tahun_ajaran.kode)} &nbsp;|&nbsp;
             Guru: <b>${esc(me.nama_lengkap)}</b>
           </div>
           <div class="catatan">
-            Formulir cadangan. Kolom yang berisi adalah nilai yang tersimpan di sistem. Kolom kosong belum diisi.
+            Formulir cadangan. Nilai yang sudah tersimpan di sistem ikut tercetak. Kolom kosong belum diisi.
             Urutan kolom sama dengan tabel input nilai.
           </div>
-          <table>
-            <thead><tr>
-              <th>No</th><th>NIS</th><th class="nama">Nama</th>
-              ${heads.map(h => `<th>${esc(h)}</th>`).join("")}
-            </tr></thead>
-            <tbody>${baris}</tbody>
-          </table>
+          ${bagianHtml}
           <div class="ttd">
             <div>
               Tangerang Selatan, ____________<br><br><br><br>
               ( ........................................ )<br>
-              Guru Mapel
+              Guru Pengajar
             </div>
           </div>`;
       }
 
-      function bukaCetak() {
-        if (!santri.length) return peringatan("Tampilkan data terlebih dahulu.");
+      async function bukaCetak() {
+        if (!rombelSel.value) return peringatan("Pilih kelas terlebih dahulu.");
+
+        // Jendela dibuka dulu agar tidak diblokir browser, lalu diisi setelah data siap
         const w = window.open("", "_blank");
         if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+        w.document.write("<p style='font-family:Arial'>Memuat formulir...</p>");
+
+        const isi = await htmlFormulirSemua();
+        if (!isi) { w.close(); return; }
 
         w.document.open();
         w.document.write(`<!DOCTYPE html>
@@ -260,7 +345,7 @@
 <style>${CSS_FORM}</style>
 </head>
 <body>
-${htmlFormulir()}
+${isi}
 </body>
 </html>`);
         w.document.close();
@@ -371,7 +456,6 @@ ${htmlFormulir()}
           </table>`;
 
         $("simpan").style.display = "inline-block";
-        $("btnCetak").style.display = "inline-block";
 
         let t = santri.length + " santri. ";
         if (!punyaUjian) t += "Mapel ini tidak memakai ujian harian. ";
@@ -463,14 +547,12 @@ ${htmlFormulir()}
 
         $("wrapJumlah").style.display = "none";
         $("simpan").style.display = "inline-block";
-        $("btnCetak").style.display = "inline-block";
         $("info").textContent = santri.length + " santri. Kosongkan kolom yang tidak dinilai. Nilai ibadah dihitung dari rata-rata kolom yang terisi.";
       }
 
       // ===== MODE DESKRIPSI =====
       async function tampilDeskripsi() {
         $("wrapJumlah").style.display = "none";
-        $("btnCetak").style.display = "none";
 
         const { data: asp, error: e1 } = await sb.from("aspek_deskripsi")
           .select("id, nama, urutan").eq("mapel_id", mapelId).eq("aktif", true).order("urutan");
