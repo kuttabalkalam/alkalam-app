@@ -83,8 +83,8 @@
 
             <div class="form-row align-items-end" id="wrapJumlah" style="display:none">
               <div class="col-6 col-md-3 mb-2">
-                <label class="small mb-1">Jumlah ujian harian (0 = tidak ada)</label>
-                <input id="jumlah" type="number" min="0" max="10" value="1" class="form-control">
+                <label class="small mb-1">Jumlah ujian harian minimal 1</label>
+                <input id="jumlah" type="number" min="1" max="10" value="1" class="form-control">
               </div>
               <div class="col-6 col-md-3 mb-2">
                 <button class="btn btn-outline-dark btn-block" id="btnJumlah" type="button">
@@ -274,7 +274,6 @@
         let t = santri.length + " santri. ";
         if (!punyaUjian) t += "Mapel ini tidak memakai ujian harian. ";
         else if (belumDiatur) t += "Jumlah ujian harian belum diatur. Tentukan di kotak jumlah lalu klik Simpan jumlah. ";
-        else if (jumlahAktif === 0) t += "Jumlah ujian harian 0: mapel ini tidak punya ujian harian. ";
         t += "Kosong berarti tidak dihitung. Isi 0 bila ulangan dilakukan dan nilainya nol.";
         $("info").textContent = t;
       }
@@ -282,8 +281,7 @@
       // Guru atau admin menentukan jumlah ujian harian untuk kelas dan mapel ini
       async function simpanJumlah() {
         const n = Number(jumlahIn.value);
-        if (!Number.isInteger(n) || n < 0 || n > 10) return peringatan("Jumlah ujian harian harus 0 sampai 10.");
-
+        if (!Number.isInteger(n) || n < 1 || n > 10) return peringatan("Jumlah ujian harian harus 1 sampai 10.");
         const btn = $("btnJumlah");
         btn.disabled = true;
         const { error } = await sb.rpc("set_jumlah_ujian_harian", {
