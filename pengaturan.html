@@ -225,27 +225,68 @@
         };
       }
 
-      // ===== KELAS & PENUGASAN =====
+            // ===== KELAS & PENUGASAN =====
       const KAP_MAKS = 12;
       const PERAN_AJAR = ["guru", "kepala", "admin"];
       const TINGKAT = ["Kuttab Awal 1","Kuttab Awal 2","Kuttab Awal 3","Kuttab Qonuni 1","Kuttab Qonuni 2","Kuttab Qonuni 3","Kuttab Qonuni 4"];
+      const JENIS_KELAS = ["Campuran", "Ikhwan", "Akhwat"];
       let taListK = [], kelasTA = null;
-      let rombelK = [], pegawaiK = [], mapelK = [], terisiK = {}, penugasanK = {};
+      let rombelK = [], pegawaiK = [], mapelAktifK = [], mapelTingkatK = new Set(), terisiK = {}, penugasanK = {};
 
       const pegawaiOpt = sel =>
         `<option value="">-- belum dipilih --</option>` +
         pegawaiK.map(p => `<option value="${p.id}" ${String(p.id) === String(sel) ? "selected" : ""}>${esc(p.nama_lengkap)}</option>`).join("");
 
+      const tingkatOpt = sel =>
+        TINGKAT.map((t, i) => `<option value="${i}" ${i === Number(sel) ? "selected" : ""}>${esc(t)}</option>`).join("");
+
+      const jenisOpt = sel =>
+        JENIS_KELAS.map(j => `<option ${j === sel ? "selected" : ""}>${j}</option>`).join("");
+
+      const matriksMapel = () => `
+        <table class="table table-sm table-bordered mb-0">
+          <thead><tr><th>Mapel</th>${TINGKAT.map(t => `<th class="text-center small">${esc(t)}</th>`).join("")}</tr></thead>
+          <tbody>
+            ${mapelAktifK.map(m => `<tr>
+              <td>${esc(m.nama)}</td>
+              ${TINGKAT.map((t, i) => `<td class="text-center">
+                <input type="checkbox" data-mt="${i}|${m.id}" ${mapelTingkatK.has(i + "|" + m.id) ? "checked" : ""}>
+              </td>`).join("")}
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+
       async function tabKelas() {
         panel.innerHTML = MEMUAT;
-        const { data, error } = await sb.from("tahun_ajaran").select("id, kode, aktif").order("kode", { ascending: false });
-        if (error) return gagal(error);
-        taListK = data || [];
-        if (!taListK.length) { panel.innerHTML = '<div class="alert alert-warning">Belum ada tahun ajaran.</div>'; return; }
+        const [ta, mp, mt] = await Promise.all([
+          sb.from("tahun_ajaran").select("id, kode, aktif").order("kode", { ascending: false }),
+          sb.from("mata_pelajaran").select("id, nama, urutan").eq("aktif", true).order("urutan"),
+          sb.from("mapel_tingkat").select("tingkat_kode, mapel_id")
+        ]);
+        if (ta.error) return gagal(ta.error);
+        if (mp.error) return gagal(mp.error);
+        if (mt.error) return gagal(mt.error);
+
+        taListK = ta.data || [];
+        mapelAktifK = mp.data || [];
+        mapelTingkatK = new Set((mt.data || []).map(x => x.tingkat_kode + "|" + x.mapel_id));
+
+        if (!taListK.length) {
+          panel.innerHTML = '<div class="alert alert-warning">Belum ada tahun ajaran.</div>';
+          return;
+        }
         kelasTA = taListK.find(t => kelasTA && t.id === kelasTA.id) || taListK.find(t => t.aktif) || taListK[0];
 
         panel.innerHTML = `
-          <div class="card card-outline card-warning"><div class="card-body">
+          <div class="card card-outline card-info">
+            <div class="card-header"><h3 class="card-title">Mapel per tingkat</h3></div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">Centang mapel yang diajarkan di tiap tingkat. Mapel yang tidak dicentang tidak muncul saat menentukan guru pengajar di tingkat itu.</p>
+              <div class="tabel-wrap">${matriksMapel()}</div>
+            </div>
+          </div>
+
+          <div class="card card-outline card-warning mt-3"><div class="card-body">
             <div class="form-row align-items-end">
               <div class="col-md-4 mb-2">
                 <label class="small mb-1">Tahun ajaran</label>
@@ -261,14 +302,14 @@
             <div id="kSiap"></div>
           </div></div>
 
-          <div class="card card-outline card-info">
+          <div class="card card-outline card-info mt-3">
             <div class="card-header"><h3 class="card-title">Rombel dan wali kelas</h3></div>
             <div class="card-body p-0"><div class="tabel-wrap" id="kRombel"></div></div>
             <div class="card-footer">
               <div class="form-row align-items-end">
-                <div class="col-md-4 mb-2">
+                <div class="col-md-3 mb-2">
                   <label class="small mb-1">Nama rombel</label>
-                  <input id="rNama" class="form-control" placeholder="contoh: Kuttab Awal 1 A">
+                  <input id="rNama" class="form-control" placeholder="contoh: Kuttab Awal 2 A">
                 </div>
                 <div class="col-md-3 mb-2">
                   <label class="small mb-1">Tingkat</label>
@@ -277,17 +318,21 @@
                   </select>
                 </div>
                 <div class="col-md-2 mb-2">
+                  <label class="small mb-1">Jenis</label>
+                  <select id="rJenis" class="form-control">${jenisOpt("Campuran")}</select>
+                </div>
+                <div class="col-md-2 mb-2">
                   <label class="small mb-1">Kapasitas</label>
                   <input id="rKap" type="number" min="1" max="12" value="12" class="form-control">
                 </div>
-                <div class="col-md-3 mb-2">
-                  <button class="btn btn-kuning btn-block" id="rTambah"><i class="fas fa-plus"></i> Tambah rombel</button>
+                <div class="col-md-2 mb-2">
+                  <button class="btn btn-kuning btn-block" id="rTambah"><i class="fas fa-plus"></i> Tambah</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="card card-outline card-warning">
+          <div class="card card-outline card-warning mt-3">
             <div class="card-header"><h3 class="card-title">Penugasan guru per mapel</h3></div>
             <div class="card-body">
               <div class="form-group">
@@ -310,24 +355,32 @@
         $("pRombel").onchange = renderPenugasanK;
         $("pSimpan").onclick = simpanPenugasan;
 
+        panel.querySelectorAll("[data-mt]").forEach(cb => cb.onchange = async () => {
+          const [t, m] = cb.dataset.mt.split("|").map(Number);
+          const { error } = await sb.rpc("set_mapel_tingkat", { p_tingkat: t, p_mapel: m, p_aktif: cb.checked });
+          if (error) { cb.checked = !cb.checked; return gagal(error); }
+          const kunci = t + "|" + m;
+          if (cb.checked) mapelTingkatK.add(kunci); else mapelTingkatK.delete(kunci);
+          toast("Mapel per tingkat diperbarui.");
+          muatKelas();
+        });
+
         await muatKelas();
       }
 
       async function muatKelas() {
         if (!kelasTA) return;
-        const [r, p, m, k] = await Promise.all([
-          sb.from("rombel").select("id, nama, tingkat_kode, kapasitas, wali_kelas_id")
+        const [r, p, k] = await Promise.all([
+          sb.from("rombel").select("id, nama, tingkat_kode, jenis_kelas, kapasitas, wali_kelas_id")
             .eq("tahun_ajaran_id", kelasTA.id).order("nama"),
           sb.from("pegawai").select("id, nama_lengkap, peran").eq("status_aktif", true).order("nama_lengkap"),
-          sb.from("mata_pelajaran").select("id, nama, urutan").eq("aktif", true).order("urutan"),
           sb.from("keanggotaan_rombel").select("rombel_id").eq("tahun_ajaran_id", kelasTA.id)
         ]);
-        const err = [r, p, m, k].find(x => x.error);
+        const err = [r, p, k].find(x => x.error);
         if (err) return gagal(err.error);
 
         rombelK = r.data || [];
         pegawaiK = (p.data || []).filter(x => PERAN_AJAR.includes(x.peran));
-        mapelK = m.data || [];
 
         terisiK = {};
         (k.data || []).forEach(x => terisiK[x.rombel_id] = (terisiK[x.rombel_id] || 0) + 1);
@@ -354,13 +407,12 @@
         }
         box.innerHTML = `
           <table class="table table-sm mb-0">
-            <thead><tr><th>Nama</th><th>Tingkat</th><th>Kapasitas</th><th>Terisi</th><th>Wali kelas</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Nama</th><th>Tingkat</th><th>Jenis</th><th>Kapasitas</th><th>Terisi</th><th>Wali kelas</th><th>Aksi</th></tr></thead>
             <tbody>
               ${rombelK.map(r => `<tr data-id="${r.id}">
                 <td><input class="form-control form-control-sm" data-f="nama" value="${esc(r.nama)}"></td>
-                <td><select class="form-control form-control-sm" data-f="tingkat">
-                  ${TINGKAT.map((t, i) => `<option value="${i}" ${i === Number(r.tingkat_kode) ? "selected" : ""}>${esc(t)}</option>`).join("")}
-                </select></td>
+                <td><select class="form-control form-control-sm" data-f="tingkat">${tingkatOpt(r.tingkat_kode)}</select></td>
+                <td><select class="form-control form-control-sm" data-f="jenis">${jenisOpt(r.jenis_kelas)}</select></td>
                 <td><input type="number" min="1" max="12" class="form-control form-control-sm" data-f="kap" value="${r.kapasitas}" style="width:80px"></td>
                 <td class="text-center">${terisiK[r.id] || 0}</td>
                 <td><select class="form-control form-control-sm" data-f="wali">${pegawaiOpt(r.wali_kelas_id)}</select></td>
@@ -381,20 +433,23 @@
         const tr = $("kRombel").querySelector(`tr[data-id="${id}"]`);
         const nama = tr.querySelector('[data-f="nama"]').value.trim();
         const tingkat = Number(tr.querySelector('[data-f="tingkat"]').value);
+        const jenis = tr.querySelector('[data-f="jenis"]').value;
         const kap = Number(tr.querySelector('[data-f="kap"]').value);
         const wali = Number(tr.querySelector('[data-f="wali"]').value) || null;
+        const terisi = terisiK[id] || 0;
 
         if (!nama) return peringatan("Nama rombel wajib diisi.");
         if (!Number.isInteger(kap) || kap < 1 || kap > KAP_MAKS) return peringatan("Kapasitas harus 1 sampai 12.");
-        if (kap < (terisiK[id] || 0)) {
-          return peringatan("Kapasitas tidak boleh lebih kecil dari jumlah santri yang sudah masuk (" + (terisiK[id] || 0) + ").");
+        if (kap < terisi) {
+          return peringatan("Kapasitas tidak boleh lebih kecil dari jumlah santri yang sudah masuk (" + terisi + ").");
         }
-        if (tingkat !== Number(r.tingkat_kode) && (terisiK[id] || 0) > 0) {
-          return peringatan("Tingkat tidak bisa diubah karena rombel sudah berisi santri.");
+        if ((tingkat !== Number(r.tingkat_kode) || jenis !== r.jenis_kelas) && terisi > 0) {
+          return peringatan("Tingkat dan jenis kelas tidak bisa diubah karena rombel sudah berisi santri.");
         }
 
         const { error } = await sb.from("rombel")
-          .update({ nama, tingkat_kode: tingkat, kapasitas: kap, wali_kelas_id: wali }).eq("id", id);
+          .update({ nama, tingkat_kode: tingkat, jenis_kelas: jenis, kapasitas: kap, wali_kelas_id: wali })
+          .eq("id", id);
         if (error) return gagal(error);
         toast("Rombel tersimpan.");
         muatKelas();
@@ -418,6 +473,7 @@
       async function tambahRombel() {
         const nama = $("rNama").value.trim();
         const tingkat = Number($("rTingkat").value);
+        const jenis = $("rJenis").value;
         const kap = Number($("rKap").value);
 
         if (!nama) return peringatan("Isi nama rombel.");
@@ -427,7 +483,7 @@
         }
 
         const { error } = await sb.from("rombel").insert({
-          nama, tingkat_kode: tingkat, kapasitas: kap, tahun_ajaran_id: kelasTA.id
+          nama, tingkat_kode: tingkat, jenis_kelas: jenis, kapasitas: kap, tahun_ajaran_id: kelasTA.id
         });
         if (error) return gagal(error);
         $("rNama").value = "";
@@ -443,17 +499,27 @@
 
       function renderPenugasanK() {
         const rid = Number($("pRombel").value);
-        if (!rid) {
+        const r = rombelK.find(x => x.id === rid);
+        if (!rid || !r) {
           $("kPenugasan").innerHTML = "";
           $("pSimpan").style.display = "none";
           return;
         }
+
+        // Hanya mapel yang diajarkan di tingkat rombel ini
+        const mapelBisa = mapelAktifK.filter(m => mapelTingkatK.has(Number(r.tingkat_kode) + "|" + m.id));
+        if (!mapelBisa.length) {
+          $("kPenugasan").innerHTML = '<p class="text-muted mb-0">Tingkat ini belum punya mapel. Centang mapel di bagian Mapel per tingkat.</p>';
+          $("pSimpan").style.display = "none";
+          return;
+        }
+
         $("pSimpan").style.display = "";
         $("kPenugasan").innerHTML = `
           <table class="table table-sm mb-0">
             <thead><tr><th>Mapel</th><th>Guru pengajar</th></tr></thead>
             <tbody>
-              ${mapelK.map(m => `<tr data-mapel="${m.id}">
+              ${mapelBisa.map(m => `<tr data-mapel="${m.id}">
                 <td>${esc(m.nama)}</td>
                 <td><select class="form-control form-control-sm">${pegawaiOpt(penugasanK[rid + "|" + m.id])}</select></td>
               </tr>`).join("")}
@@ -504,8 +570,8 @@
 
         const r = await Swal.fire({
           title: "Salin dari TA lain",
-          html: `<p class="small text-muted">Rombel dengan nama yang sama akan disalin: wali kelas dan guru per mapel.
-                 Penugasan yang sudah ada di ${esc(kelasTA.kode)} akan diganti.</p>
+          html: `<p class="small text-muted">Rombel dengan nama yang sama di ${esc(kelasTA.kode)} akan diisi wali kelas dan guru per mapel dari tahun sumber.
+                 Rombel tidak dibuat dan santri tidak dipindahkan. Penugasan yang sudah ada di ${esc(kelasTA.kode)} akan diganti.</p>
                  <select id="swDari" class="swal2-select">
                    ${lain.map(t => `<option value="${t.id}">${esc(t.kode)}</option>`).join("")}
                  </select>`,
