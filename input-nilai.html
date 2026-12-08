@@ -90,6 +90,11 @@
                   <i class="fas fa-save"></i> Simpan jumlah
                 </button>
               </div>
+              <div class="col-6 col-md-3 mb-2" id="wrapHapus" style="display:none">
+                <button class="btn btn-outline-danger btn-block" id="btnHapusUjian" type="button">
+                  <i class="fas fa-trash"></i> Hapus nilai ujian ke-N
+                </button>
+              </div>
             </div>
 
             <p class="text-muted small mb-0" id="info"></p>
@@ -141,6 +146,7 @@
       $("tampil").onclick = tampil;
       $("simpan").onclick = simpan;
       $("btnJumlah").onclick = simpanJumlah;
+      $("btnHapusUjian").onclick = hapusUjianKe;
       $("btnRekap").onclick = bukaRekap;
       $("btnCetak").onclick = bukaCetak;
 
@@ -176,7 +182,7 @@
 
       // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih, portrait =====
       const CSS_FORM = `
-        @page { size: A4 portrait; margin: 12mm; }
+        @page { size: A4 portrait; margin: 15mm 18mm; }
         body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
         .kop { display: block; width: 100%; margin: 0; }
         h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
@@ -438,6 +444,7 @@ ${isi}
         });
 
         $("wrapJumlah").style.display = punyaUjian ? "" : "none";
+        $("wrapHapus").style.display = (punyaUjian && admin) ? "" : "none";        
         jumlahIn.value = jumlahAktif;
 
         renderNilai();
@@ -493,7 +500,40 @@ ${isi}
         toast("Jumlah ujian harian " + n + " tersimpan.");
         tampil();
       }
+            // Admin menghapus nilai satu nomor ujian untuk seluruh kelas di mapel ini
+      async function hapusUjianKe() {
+        const n = Number(jumlahIn.value);
+        if (!Number.isInteger(n) || n < 1) return peringatan("Isi nomor ujian yang akan dihapus.");
 
+        const r = await Swal.fire({
+          icon: "warning",
+          title: "Hapus nilai ujian ke-" + n + "?",
+          html: "Nilai ujian ke-" + n + " untuk <b>semua santri</b> di kelas ini akan terhapus. " +
+            "Penghapusan tidak bisa dibatalkan. Setelah itu, jumlah ujian bisa diturunkan dengan tombol Simpan jumlah.",
+          input: "text",
+          inputPlaceholder: "ketik HAPUS untuk konfirmasi",
+          showCancelButton: true,
+          confirmButtonText: "Hapus",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#dc3545",
+          preConfirm: v => {
+            if ((v || "").trim() !== "HAPUS") {
+              Swal.showValidationMessage("Ketik HAPUS untuk konfirmasi.");
+              return false;
+            }
+            return true;
+          }
+        });
+        if (!r.isConfirmed) return;
+
+        const { data, error } = await sb.rpc("hapus_nilai_ujian", {
+          p_rombel: Number(rombelSel.value), p_mapel: mapelId, p_item: n
+        });
+        if (error) return peringatan(error.message);
+
+        toast("Nilai ujian ke-" + n + " dihapus (" + data + " nilai).");
+        tampil();
+      }
       // ===== MODE IBADAH (empat penyusun, nilai = rata-rata kolom yang terisi) =====
       const IBADAH_KOLOM = [
         ["praktik_sholat", "Praktik Sholat"],
