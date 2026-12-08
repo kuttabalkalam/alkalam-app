@@ -520,7 +520,7 @@
         pilihSantri(s.id);
       }
 
-      // ===== FORM ASPEK (TAHFIDZ / TILAWAH) =====
+           // ===== FORM ASPEK (TAHFIDZ / TILAWAH) =====
       async function formAspek(s) {
         let jilid = null;
         if (mapel.kode === "tilawah") {
@@ -551,6 +551,12 @@
             ? "Jilid 1: fashohah 60%, kelancaran 40%."
             : "Jilid 2 ke atas: fashohah 40%, tajwid 30%, kelancaran 30%.";
 
+        // Info level hanya untuk tilawah, disiapkan dulu agar template utama tetap sederhana
+        const infoLevel = mapel.kode === "tilawah"
+          ? '<div class="small text-muted mb-3">Level terakhir dari jurnal: <strong>' +
+            (jilid >= 5 ? "Quran (di atas Tilawati)" : "Jilid " + jilid) + '</strong></div>'
+          : "";
+
         $("form").innerHTML = `
           <div class="card-header">
             <strong>${esc(s.nama_lengkap)}</strong>
@@ -558,8 +564,7 @@
           </div>
           <div class="card-body">
             <div class="aturan-box mb-3">${esc(bobotInfo)} Skor 0 sampai 100.</div>
-            ${mapel.kode === "tilawah" ? `
-            <div class="small text-muted mb-3">Level terakhir dari jurnal: <strong>${jilid >= 5 ? "Quran (di atas Tilawati)" : "Jilid " + jilid}</strong></div>
+            ${infoLevel}
 
             <div class="form-row">
               <div class="col-12 col-md-4 mb-2">
