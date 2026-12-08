@@ -49,8 +49,7 @@ const KUTTAB = (() => {
   function pesanError(err) {
     const m = String((err && err.message) || err || "");
     for (const [re, teks] of PETA_ERROR) if (re.test(m)) return teks;
-    if (/^Hanya |tidak terdaftar|tidak berhak/i.test(m)) return m;
-    console.error(err);
+    if (/^Hanya |tidak terdaftar|tidak berhak|sudah penuh|khusus|belum siap|Belum ada|harus|tidak bisa|Tahun ajaran|Biaya SPP|tidak sesuai/i.test(m)) return m;    console.error(err);
     return "Terjadi kesalahan. Coba lagi, atau hubungi admin.";
   }
 
