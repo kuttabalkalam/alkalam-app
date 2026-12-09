@@ -11,7 +11,6 @@
 <style>
   .tabel-wrap { overflow-x: auto; }
   .tabel-wrap th, .tabel-wrap td { white-space: nowrap; vertical-align: middle; }
-  .tabel-wrap input.nama { min-width: 180px; }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -22,149 +21,213 @@
 <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/js/adminlte.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="ui.js"></script>
-<script src="ekspor.js"></script>
 
 <script>
   KUTTAB.halaman({
     aktif: "pegawai",
     judul: "Data Pegawai",
     roles: ["admin"],
-    render: async ({ sb, me, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
+    render: async ({ sb, konten, toast, peringatan, esc }) => {
       const $ = id => document.getElementById(id);
-      const PERAN = ["admin", "kepala", "guru", "staf"];
       let rows = [];
+
+      // [kunci, label, tipe, wajib, opsi] - kelompok admin hanya tampil saat mengedit
+      const GRUP = [
+        { judul: "Identitas", fields: [
+          ["nama_lengkap", "Nama lengkap", "text", true],
+          ["gelar_depan", "Gelar depan", "text", false],
+          ["gelar_belakang", "Gelar belakang", "text", false],
+          ["nip", "ID/NIP", "text", false],
+          ["nik", "NIK", "text", true],
+          ["jenis_kelamin", "Jenis kelamin", "select", true, [["L", "Laki-laki"], ["P", "Perempuan"]]],
+          ["tempat_lahir", "Tempat lahir", "text", true],
+          ["tanggal_lahir", "Tanggal lahir", "date", true],
+          ["agama", "Agama", "text", true],
+          ["nama_ibu_kandung", "Nama ibu kandung", "text", true]
+        ]},
+        { judul: "Alamat dan kontak", fields: [
+          ["alamat_jalan_kk", "Alamat (jalan) sesuai KK", "textarea", true],
+          ["rt_kk", "RT (KK)", "text", true],
+          ["rw_kk", "RW (KK)", "text", true],
+          ["desa_kelurahan_kk", "Desa/Kelurahan (KK)", "text", true],
+          ["kecamatan_kk", "Kecamatan (KK)", "text", true],
+          ["kode_pos_kk", "Kode pos", "text", true],
+          ["alamat_domisili", "Alamat domisili", "textarea", true],
+          ["email", "Email aktif", "email", true],
+          ["nomor_hp", "Nomor HP", "tel", true]
+        ]},
+        { judul: "Pendidikan", fields: [
+          ["jenjang_pendidikan", "Jenjang pendidikan", "text", true],
+          ["program_studi", "Program studi", "text", true]
+        ]},
+        { judul: "Kepegawaian (diisi admin)", admin: true, fields: [
+          ["jenis_ptk", "Jenis PTK", "text", false],
+          ["status_kepegawaian", "Status kepegawaian", "text", false],
+          ["lembaga_pengangkat", "Lembaga pengangkat", "text", false],
+          ["sk_pengangkatan", "SK pengangkatan", "text", false],
+          ["tmt_pengangkatan", "TMT pengangkatan", "date", false],
+          ["sumber_gaji", "Sumber gaji", "text", false],
+          ["tugas_mengajar_utama", "Tugas mengajar utama", "text", false]
+        ]}
+      ];
 
       konten.innerHTML = `
         <div class="card card-outline card-warning"><div class="card-body">
           <div class="form-row align-items-end">
-            <div class="col-12 col-md-6 mb-2">
-              <label class="small mb-1">Cari nama atau email</label>
-              <input id="cari" class="form-control" placeholder="ketik untuk mencari">
+            <div class="col-md-6 mb-2">
+              <input id="cari" class="form-control" placeholder="Cari nama, NIK, atau email">
             </div>
-            <div class="col-12 col-md-6 mb-2 text-md-right">
-              <button class="btn btn-outline-dark mr-1" id="btnEkspor"><i class="fas fa-file-export"></i> Ekspor</button>
+            <div class="col-md-6 mb-2 text-md-right">
+              <span id="info" class="small text-muted mr-2"></span>
               <button class="btn btn-kuning" id="btnTambah"><i class="fas fa-user-plus"></i> Tambah pegawai</button>
             </div>
           </div>
-          <p class="small text-muted mb-0" id="info"></p>
+          <p class="small text-muted mb-0">
+            Pegawai tanpa akun login tetap bisa disimpan di sini. Akun login dibuat di menu User Access.
+          </p>
         </div></div>
-        <div class="card"><div class="card-body p-0"><div class="tabel-wrap" id="tabel"></div></div></div>
-        <p class="small text-muted mt-2">
-          Pegawai yang baru ditambahkan belum bisa login. Buat akunnya di Supabase
-          (Authentication, Add user, centang Auto Confirm User) dengan email yang sama.
-        </p>`;
 
-      $("btnEkspor").onclick = () => EKSPOR.unduh("Data Pegawai", document.querySelector("#tabel table"), "data-pegawai");
+        <div class="card card-outline card-info d-none" id="kartuForm">
+          <div class="card-header"><strong id="judulForm"></strong></div>
+          <div class="card-body" id="formBox"></div>
+        </div>
 
-      async function muat() {
-        const { data, error } = await sb.from("pegawai")
-          .select("id, nama_lengkap, email, nomor_hp, peran, status_aktif, auth_user_id")
-          .order("nama_lengkap");
-        if (error) return gagal(error);
-        rows = data || [];
-        render();
+        <div class="card"><div class="card-body p-0"><div class="tabel-wrap" id="tabel"></div></div></div>`;
+
+      const titleCase = v => v.trim().toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+      const gelarNama = r => (r.gelar_depan ? r.gelar_depan + " " : "") + r.nama_lengkap +
+        (r.gelar_belakang ? ", " + r.gelar_belakang : "");
+
+      const inputHtml = (k, tipe, opsi, nilai, disabled) => {
+        const v = nilai == null ? "" : esc(String(nilai));
+        const dis = disabled ? "disabled" : "";
+        if (tipe === "select") {
+          return `<select id="f_${k}" class="form-control form-control-sm">
+            <option value="">-- pilih --</option>
+            ${opsi.map(([a, b]) => `<option value="${esc(a)}" ${String(nilai) === String(a) ? "selected" : ""}>${esc(b)}</option>`).join("")}
+          </select>`;
+        }
+        if (tipe === "textarea") {
+          return `<textarea id="f_${k}" rows="2" class="form-control form-control-sm" ${dis}>${v}</textarea>`;
+        }
+        return `<input id="f_${k}" type="${tipe}" class="form-control form-control-sm" value="${v}" ${dis}>`;
+      };
+
+      function formHtml(p) {
+        const edit = !!p;
+        const emailTerkunci = edit && !!p.auth_user_id;
+        return `
+          ${GRUP.filter(g => !g.admin || edit).map(g => `
+            <h6 class="font-weight-bold border-bottom pb-1 mt-3">${esc(g.judul)}</h6>
+            <div class="form-row">
+              ${g.fields.map(([k, label, tipe, wajib, opsi]) => `
+                <div class="col-md-6 mb-2">
+                  <label class="small mb-1">${esc(label)}${wajib ? " *" : ""}</label>
+                  ${inputHtml(k, tipe, opsi || [], p ? p[k] : null, k === "email" && emailTerkunci)}
+                  ${k === "email" && emailTerkunci
+                    ? '<small class="text-muted">Email tidak bisa diubah karena akun login sudah ada.</small>' : ""}
+                </div>`).join("")}
+            </div>`).join("")}
+          ${edit ? `
+            <div class="custom-control custom-checkbox mt-3">
+              <input type="checkbox" class="custom-control-input" id="f_status_aktif" ${p.status_aktif ? "checked" : ""}>
+              <label class="custom-control-label" for="f_status_aktif">Pegawai aktif</label>
+            </div>` : ""}
+          <div class="mt-3">
+            <button class="btn btn-kuning" id="btnSimpan"><i class="fas fa-save"></i> Simpan</button>
+            <button class="btn btn-secondary ml-1" id="btnBatal">Batal</button>
+          </div>`;
+      }
+
+      function bukaForm(p) {
+        $("judulForm").textContent = p ? "Edit: " + gelarNama(p) : "Tambah pegawai baru";
+        $("formBox").innerHTML = formHtml(p);
+        $("kartuForm").classList.remove("d-none");
+        $("btnBatal").onclick = tutupForm;
+        $("btnSimpan").onclick = () => simpan(p ? p.id : null);
+        $("kartuForm").scrollIntoView({ behavior: "smooth" });
+      }
+
+      function tutupForm() {
+        $("kartuForm").classList.add("d-none");
+        $("formBox").innerHTML = "";
+      }
+
+      async function simpan(id) {
+        const obj = {};
+        for (const g of GRUP) {
+          for (const [k, label, , wajib] of g.fields) {
+            const el = $("f_" + k);
+            if (!el) continue;
+            const v = el.value.trim();
+            if (wajib && v === "") return peringatan("Isi " + label + " terlebih dahulu.");
+            obj[k] = v === "" ? null : v;
+          }
+        }
+        if ($("f_status_aktif")) obj.status_aktif = $("f_status_aktif").checked;
+        if (obj.nama_lengkap) obj.nama_lengkap = titleCase(obj.nama_lengkap);
+        if (obj.nik) obj.nik = obj.nik.replace(/\s/g, "");
+        if (obj.email) obj.email = obj.email.toLowerCase();
+
+        const btn = $("btnSimpan");
+        btn.disabled = true;
+        const { error } = await sb.rpc("pegawai_simpan", { p_id: id, p: obj });
+        btn.disabled = false;
+        if (error) return peringatan(error.message);
+
+        toast(id ? "Data pegawai diperbarui." : "Pegawai ditambahkan.");
+        tutupForm();
+        muat();
       }
 
       function render() {
         const q = $("cari").value.trim().toLowerCase();
-        const list = rows.filter(r =>
-          !q || r.nama_lengkap.toLowerCase().includes(q) || r.email.toLowerCase().includes(q));
+        const list = rows.filter(r => !q ||
+          [r.nama_lengkap, r.nik, r.email].some(x => (x || "").toLowerCase().includes(q)));
 
-        $("info").textContent = list.length + " pegawai" + (q ? " (hasil pencarian)" : "") + ".";
+        $("info").textContent = list.length + " pegawai";
 
         $("tabel").innerHTML = `
           <table class="table table-sm mb-0">
-            <thead><tr><th>Nama</th><th>Email</th><th>No. HP</th><th>Peran</th><th>Aktif</th><th>Akun login</th><th>Aksi</th></tr></thead>
+            <thead><tr>
+              <th>No</th><th>Nama</th><th>NIP</th><th>NIK</th><th>Email</th>
+              <th>No. HP</th><th>Peran</th><th>Status</th><th>Akun</th><th></th>
+            </tr></thead>
             <tbody>
-              ${list.map(r => `<tr data-id="${r.id}">
-                <td><input class="form-control form-control-sm nama" data-f="nama_lengkap" value="${esc(r.nama_lengkap)}"></td>
-                <td><small>${esc(r.email)}</small></td>
-                <td><input class="form-control form-control-sm" data-f="nomor_hp" value="${esc(r.nomor_hp || "")}" style="width:150px"></td>
-                <td>
-                  <select class="form-control form-control-sm" data-f="peran">
-                    ${PERAN.map(p => `<option ${p === r.peran ? "selected" : ""}>${p}</option>`).join("")}
-                  </select>
-                </td>
-                <td class="text-center"><input type="checkbox" data-f="status_aktif" ${r.status_aktif ? "checked" : ""}></td>
+              ${list.map((r, i) => `<tr>
+                <td>${i + 1}</td>
+                <td>${esc(gelarNama(r))}</td>
+                <td><small>${esc(r.nip || "-")}</small></td>
+                <td><small>${esc(r.nik || "-")}</small></td>
+                <td><small>${esc(r.email || "-")}</small></td>
+                <td><small>${esc(r.nomor_hp || "-")}</small></td>
+                <td>${r.auth_user_id ? esc(r.peran || "-") : "-"}</td>
+                <td>${r.status_aktif
+                  ? '<span class="badge badge-success">Aktif</span>'
+                  : '<span class="badge badge-secondary">Nonaktif</span>'}</td>
                 <td>${r.auth_user_id
-                  ? '<span class="badge badge-success">sudah</span>'
-                  : '<span class="badge badge-warning">belum</span>'}</td>
-                <td><button class="btn btn-sm btn-hitam" data-save="${r.id}">Simpan</button></td>
+                  ? '<span class="badge badge-info">Ada</span>'
+                  : '<span class="badge badge-warning">Belum</span>'}</td>
+                <td class="text-nowrap">
+                  <button class="btn btn-sm btn-hitam" data-edit="${r.id}"><i class="fas fa-edit"></i> Edit</button>
+                </td>
               </tr>`).join("")}
             </tbody>
           </table>`;
 
-        $("tabel").querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
-          const id = Number(b.dataset.save);
-          const tr = b.closest("tr");
-          const nama = tr.querySelector('[data-f="nama_lengkap"]').value.trim();
-          const hp = tr.querySelector('[data-f="nomor_hp"]').value.trim() || null;
-          const peran = tr.querySelector('[data-f="peran"]').value;
-          const status_aktif = tr.querySelector('[data-f="status_aktif"]').checked;
+        $("tabel").querySelectorAll("[data-edit]").forEach(b =>
+          b.onclick = () => bukaForm(rows.find(x => x.id === Number(b.dataset.edit))));
+      }
 
-          if (!nama) return peringatan("Nama wajib diisi.");
-
-          if (id === me.id && (!status_aktif || peran !== "admin")) {
-            const ok = await konfirmasi("Ubah akun Anda sendiri?",
-              "Peran atau status aktif akun Anda akan berubah. Anda bisa kehilangan akses admin.");
-            if (!ok) return;
-          }
-
-          const { error } = await sb.from("pegawai")
-            .update({ nama_lengkap: nama, nomor_hp: hp, peran, status_aktif })
-            .eq("id", id);
-          if (error) return gagal(error);
-
-          toast("Data pegawai tersimpan.");
-          muat();
-        });
+      async function muat() {
+        const { data, error } = await sb.from("pegawai").select("*").order("nama_lengkap");
+        if (error) return peringatan(error.message);
+        rows = data || [];
+        render();
       }
 
       $("cari").oninput = render;
-
-      $("btnTambah").onclick = async () => {
-        const r = await Swal.fire({
-          title: "Tambah pegawai",
-          html: `
-            <input id="swNama" class="swal2-input" placeholder="Nama lengkap">
-            <input id="swEmail" class="swal2-input" placeholder="Email (huruf kecil)">
-            <input id="swHp" class="swal2-input" placeholder="No. HP (opsional)">
-            <select id="swPeran" class="swal2-select">
-              <option value="guru">guru</option>
-              <option value="kepala">kepala</option>
-              <option value="staf">staf</option>
-              <option value="admin">admin</option>
-            </select>`,
-          showCancelButton: true,
-          confirmButtonText: "Tambah",
-          cancelButtonText: "Batal",
-          confirmButtonColor: "#1a1a1a",
-          preConfirm: () => ({
-            nama: document.getElementById("swNama").value.trim(),
-            email: document.getElementById("swEmail").value.trim().toLowerCase(),
-            hp: document.getElementById("swHp").value.trim() || null,
-            peran: document.getElementById("swPeran").value
-          })
-        });
-        if (!r.isConfirmed) return;
-
-        const v = r.value;
-        if (!v.nama || !v.email) return peringatan("Nama dan email wajib diisi.");
-        if (rows.some(x => x.email === v.email)) return peringatan("Email " + v.email + " sudah terdaftar.");
-
-        const { error } = await sb.from("pegawai").insert({
-          nama_lengkap: v.nama,
-          email: v.email,
-          nomor_hp: v.hp,
-          peran: v.peran,
-          status_aktif: true
-        });
-        if (error) return gagal(error);
-
-        toast("Pegawai ditambahkan. Buat akun login dengan email ini.");
-        muat();
-      };
-
+      $("btnTambah").onclick = () => bukaForm(null);
       muat();
     }
   });
