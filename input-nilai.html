@@ -30,7 +30,7 @@
     aktif: "input-nilai",
     judul: "Input Nilai",
     roles: ["admin", "guru"],
-    render: async ({ sb, me, sem, konten, toast, gagal, peringatan, esc }) => {
+    render: async ({ sb, me, sem, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
       if (!sem) {
         konten.innerHTML = '<div class="alert alert-warning">Belum ada semester aktif.</div>';
         return;
@@ -786,22 +786,20 @@ ${isi}
         }
       }
 
-      async function simpanNilai() {
-        const rows = [], salah = [], dikosongkan = [];
+            async function simpanNilai() {
+        const rows = [], salah = [], kosong = [];
 
         document.querySelectorAll("#tabel input[data-santri]").forEach(inp => {
           inp.classList.remove("is-invalid");
           const sid = Number(inp.dataset.santri);
           const kid = Number(inp.dataset.komponen);
           const item = inp.dataset.item;
+          const kunci = sid + "|" + kid + "|" + item;
           const v = inp.value.trim();
 
           if (v === "") {
-            // Kotak yang sudah pernah berisi tidak boleh dikosongkan, agar tidak ada nilai yang hilang diam-diam
-            if (nilaiLama[sid + "|" + kid + "|" + item] != null) {
-              inp.classList.add("is-invalid");
-              dikosongkan.push(inp);
-            }
+            // Kotak yang sebelumnya berisi lalu dikosongkan: nilainya akan dihapus
+            if (nilaiLama[kunci] != null) kosong.push({ sid, kid, item, kunci, el: inp });
             return;
           }
 
@@ -813,14 +811,9 @@ ${isi}
           }
 
           rows.push({
-            santri_id: sid,
-            komponen_id: kid,
-            item,
-            nilai: n,
-            semester_id: sem.id,
-            mapel_id: mapelId,
-            diisi_oleh: me.id,
-            updated_at: new Date().toISOString()
+            santri_id: sid, komponen_id: kid, item, nilai: n,
+            semester_id: sem.id, mapel_id: mapelId,
+            diisi_oleh: me.id, updated_at: new Date().toISOString()
           });
         });
 
@@ -828,34 +821,58 @@ ${isi}
           salah[0].focus();
           return peringatan("Ada nilai di luar 0 sampai 100. Kotak merah perlu diperbaiki.");
         }
-        if (dikosongkan.length) {
-          dikosongkan[0].focus();
-          return peringatan("Ada " + dikosongkan.length + " kotak yang sudah pernah berisi nilai tetapi dikosongkan. " +
-            "Isi 0 jika nilainya nol, atau minta admin untuk menghapusnya.");
+
+        // Hanya admin yang boleh menghapus nilai
+        if (kosong.length && !admin) {
+          kosong[0].el.focus();
+          return peringatan("Ada " + kosong.length + " nilai yang dikosongkan. Hanya admin yang dapat menghapus nilai. Isi 0 bila nilainya nol.");
         }
 
-        // Jika mapel memakai ujian harian, setiap santri wajib punya minimal satu nilai ujian
+        // Setiap santri wajib punya minimal satu nilai ujian, dihitung setelah penghapusan
         if (ujianKomponenId && jumlahAktif >= 1) {
+          const hapusSet = new Set(kosong.map(x => x.kunci));
           const punya = new Set();
           rows.forEach(r => { if (r.komponen_id === ujianKomponenId) punya.add(r.santri_id); });
           Object.keys(nilaiLama).forEach(k => {
             const [sid, kid] = k.split("|");
-            if (Number(kid) === ujianKomponenId && nilaiLama[k] != null) punya.add(Number(sid));
+            if (Number(kid) === ujianKomponenId && nilaiLama[k] != null && !hapusSet.has(k)) punya.add(Number(sid));
           });
           const kurang = santri.filter(s => !punya.has(s.id));
           if (kurang.length) {
-            return peringatan("Setiap santri wajib punya minimal satu nilai ujian harian. Belum ada: " +
+            return peringatan("Setiap santri wajib punya minimal satu nilai ujian harian. Akan kosong: " +
               kurang.map(s => s.nama_lengkap).join(", ") + ".");
           }
         }
 
-        if (!rows.length) return peringatan("Belum ada nilai yang diisi.");
+        if (!rows.length && !kosong.length) return peringatan("Belum ada nilai yang diubah.");
 
-        const { error } = await sb.from("nilai").upsert(rows,
-          { onConflict: "santri_id,semester_id,mapel_id,komponen_id,item" });
-        if (error) return gagal(error);
+        if (kosong.length) {
+          const daftar = kosong.map(x => {
+            const s = santri.find(z => z.id === x.sid);
+            const k = kolom.find(z => z.komponenId === x.kid && z.item === x.item);
+            return (s ? s.nama_lengkap : "-") + " (" + (k ? k.label : "nilai") + ")";
+          });
+          const ok = await konfirmasi("Hapus " + kosong.length + " nilai?",
+            daftar.slice(0, 12).join(", ") +
+            (daftar.length > 12 ? ", dan " + (daftar.length - 12) + " lainnya" : "") +
+            ". Penghapusan tidak bisa dibatalkan.");
+          if (!ok) return;
+        }
 
-        toast("Tersimpan " + rows.length + " nilai.");
+        for (const x of kosong) {
+          const { error } = await sb.rpc("hapus_nilai_satu", {
+            p_santri: x.sid, p_mapel: mapelId, p_komponen: x.kid, p_item: x.item
+          });
+          if (error) return gagal(error);
+        }
+
+        if (rows.length) {
+          const { error } = await sb.from("nilai").upsert(rows,
+            { onConflict: "santri_id,semester_id,mapel_id,komponen_id,item" });
+          if (error) return gagal(error);
+        }
+
+        toast("Tersimpan " + rows.length + " nilai" + (kosong.length ? ", " + kosong.length + " dihapus." : "."));
         tampil();
       }
 
