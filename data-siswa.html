@@ -709,8 +709,7 @@ ${htmlSurat()}
 
         const BADGE = { Terdaftar: "secondary", Terjadwal: "info", Diterima: "success" };
         const bukti = s => s.bukti_bayar_path
-          ? (admin ? `<button class="btn btn-sm btn-outline-dark" data-bukti="${s.id}"><i class="fas fa-receipt"></i> Lihat</button>`
-                   : '<span class="badge badge-success">ada</span>')
+          ? '<span class="badge badge-success">ada</span>'
           : '<span class="badge badge-warning">belum</span>';
 
         const badgeTa = s => s.tahun_ajaran_masuk === taKode
@@ -825,7 +824,6 @@ ${htmlSurat()}
           p.querySelectorAll("[data-jadwal]").forEach(b => b.onclick = () => aturJadwal(byId[Number(b.dataset.jadwal)]));
           p.querySelectorAll("[data-terima]").forEach(b => b.onclick = () => terimaCalon(byId[Number(b.dataset.terima)], batas));
           p.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => kirimUlang(byId[Number(b.dataset.wa)]));
-          p.querySelectorAll("[data-bukti]").forEach(b => b.onclick = () => bukaBukti(byId[Number(b.dataset.bukti)].bukti_bayar_path));
         }
       }
 
