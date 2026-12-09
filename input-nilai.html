@@ -102,6 +102,9 @@
               <button class="btn btn-outline-dark btn-sm" id="btnRekap" type="button">
                 <i class="fas fa-table"></i> Lihat Rekap Nilai
               </button>
+              <button class="btn btn-outline-dark btn-sm ml-1" id="btnPreviewDeskripsi" type="button">
+                <i class="fas fa-eye"></i> Preview Deskripsi
+              </button>
               <button class="btn btn-outline-dark btn-sm ml-1" id="btnCetak" type="button">
                 <i class="fas fa-file-pdf"></i> Cetak semua mapel (PDF)
               </button>
@@ -148,6 +151,7 @@
       $("btnJumlah").onclick = simpanJumlah;
       $("btnHapusUjian").onclick = hapusUjianKe;
       $("btnRekap").onclick = bukaRekap;
+      $("btnPreviewDeskripsi").onclick = bukaPreviewDeskripsi;      
       $("btnCetak").onclick = bukaCetak;
 
       isiMapel();
@@ -179,11 +183,133 @@
           `rekap-nilai.html?embed=1&rombel=${rid}&mapel=${mid}`;
         jQuery("#modalRekap").modal("show");
       }
+      // ===== PREVIEW DESKRIPSI RAPOR (hanya bagian deskripsi) =====
+      const MODAL_DESK = `
+        <div class="modal fade" id="modalDeskripsi" tabindex="-1" role="dialog">
+          <div class="modal-dialog modal-xl" role="document" style="max-width:96vw;">
+            <div class="modal-content">
+              <div class="modal-header" style="background:#1a1a1a;color:#f2c94c;">
+                <h5 class="modal-title"><i class="fas fa-eye"></i> Preview Deskripsi Rapor</h5>
+                <button type="button" class="close" data-dismiss="modal" style="color:#f2c94c;opacity:1;">&times;</button>
+              </div>
+              <div class="modal-body p-0">
+                <iframe id="iframeDeskripsi" style="width:100%;height:75vh;border:0;background:#fff;"></iframe>
+              </div>
+            </div>
+          </div>
+        </div>`;
 
+      async function bukaPreviewDeskripsi() {
+        const rid = Number(rombelSel.value);
+        if (!rid) return peringatan("Pilih kelas terlebih dahulu.");
+        if (!ganjil) return peringatan("Deskripsi rapor hanya ada di semester ganjil.");
+
+        const html = await htmlPreviewDeskripsi(rid);
+        if (!html) return;
+
+        if (!document.getElementById("modalDeskripsi")) {
+          document.body.insertAdjacentHTML("beforeend", MODAL_DESK);
+        }
+        document.getElementById("iframeDeskripsi").srcdoc = html;
+        jQuery("#modalDeskripsi").modal("show");
+      }
+
+      async function htmlPreviewDeskripsi(rid) {
+        const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
+
+        // Mapel di kelas ini yang boleh dilihat akun ini (admin: semua)
+        const mapelKelas = [...new Map(
+          penugasan.filter(x => x.rombel_id === rid).map(x => [x.mapel.id, x.mapel])
+        ).values()].sort((a, b) => a.urutan - b.urutan);
+        if (!mapelKelas.length) { peringatan("Anda tidak punya mapel di kelas ini."); return null; }
+        const mids = mapelKelas.map(m => m.id);
+
+        const { data: asp, error: e1 } = await sb.from("aspek_deskripsi")
+          .select("id, mapel_id, nama, urutan").in("mapel_id", mids).eq("aktif", true);
+        if (e1) { gagal(e1); return null; }
+        if (!asp || !asp.length) { peringatan("Mapel di kelas ini belum punya aspek deskripsi."); return null; }
+
+        const urutMapel = {};
+        mapelKelas.forEach((m, i) => urutMapel[m.id] = i);
+        const aspekList = [...asp].sort((a, b) =>
+          (urutMapel[a.mapel_id] - urutMapel[b.mapel_id]) || (a.urutan - b.urutan));
+
+        const { data: kr, error: e2 } = await sb.from("keanggotaan_rombel")
+          .select("santri:santri_id(id, nis, nama_lengkap)")
+          .eq("rombel_id", rid).eq("tahun_ajaran_id", sem.tahun_ajaran_id);
+        if (e2) { gagal(e2); return null; }
+        const santriP = (kr || []).map(x => x.santri).filter(Boolean)
+          .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap));
+        if (!santriP.length) { peringatan("Belum ada santri di kelas ini."); return null; }
+
+        const { data: ds, error: e3 } = await sb.from("deskripsi_rapor")
+          .select("santri_id, aspek_id, isi").eq("semester_id", sem.id)
+          .in("santri_id", santriP.map(s => s.id))
+          .in("aspek_id", aspekList.map(a => a.id));
+        if (e3) { gagal(e3); return null; }
+
+        const isiMap = {};
+        (ds || []).forEach(d => isiMap[d.santri_id + "|" + d.aspek_id] = d.isi);
+
+        const namaMapel = id => (mapelKelas.find(m => m.id === id) || {}).nama || "";
+
+        const blok = santriP.map(s => {
+          const rows = aspekList.map(a => {
+            const isi = (isiMap[s.id + "|" + a.id] || "").trim();
+            return `<tr>
+              <td class="mp">${esc(namaMapel(a.mapel_id))}</td>
+              <td>${esc(a.nama)}</td>
+              <td class="isi">${isi ? esc(isi) : ""}</td>
+            </tr>`;
+          }).join("");
+
+          return `<section class="page">
+            <h3>LAMPIRAN DESKRIPSI CAPAIAN</h3>
+            <div class="meta">
+              Nama: <b>${esc(s.nama_lengkap)}</b> &nbsp;|&nbsp;
+              NIS: ${esc(s.nis || "-")} &nbsp;|&nbsp;
+              Kelas: <b>${esc(kelas)}</b>
+            </div>
+            <table>
+              <thead><tr>
+                <th style="width:28%">Mata Pelajaran</th>
+                <th style="width:22%">Aspek</th>
+                <th>Deskripsi</th>
+              </tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </section>`;
+        }).join("");
+
+        return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: Arial, sans-serif; color: #111; font-size: 11px; margin: 0; background: #e9ecef; }
+  .page { background: #fff; width: 190mm; margin: 12px auto; padding: 12mm 15mm; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
+  .meta { font-size: 10px; margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border: 1px solid #000; padding: 4px 5px; font-size: 10px; vertical-align: top; word-wrap: break-word; }
+  th { text-align: center; font-weight: bold; }
+  td.mp { font-weight: bold; }
+  td.isi { text-align: justify; white-space: pre-line; line-height: 1.4; }
+  @media print {
+    body { background: #fff; }
+    .page { box-shadow: none; margin: 0; page-break-after: always; }
+  }
+</style>
+</head>
+<body>
+${blok}
+</body>
+</html>`;
+      }
       // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih, portrait =====
       const CSS_FORM = `
-        @page { size: A4 portrait; margin: 20mm 20mm; }
-        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
+        @page { size: A4 portrait; margin: 0; }
+        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; padding: 15mm 20mm; }
         .kop { display: block; width: 100%; margin: 0; }
         h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
         .meta { font-size: 10px; margin-bottom: 6px; }
