@@ -309,8 +309,9 @@ ${blok}
       // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih, portrait =====
       const CSS_FORM = `
         @page { size: A4 portrait; margin: 0; }
-        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; padding: 15mm 20mm; }
+        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
         .kop { display: block; width: 100%; margin: 0; }
+        .isi { padding: 8mm 20mm 12mm; } 
         h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
         .meta { font-size: 10px; margin-bottom: 6px; }
         .catatan { font-size: 9px; color: #444; margin-bottom: 6px; }
@@ -447,24 +448,26 @@ ${blok}
             </table>
           </div>`).join("");
 
-        return `
+                return `
           <img class="kop" src="kop.png" alt="">
-          <h3>FORMULIR NILAI</h3>
-          <div class="meta">
-            Kelas: <b>${esc(kelas)}</b> &nbsp;|&nbsp;
-            Semester ${semLabel} TA ${esc(sem.tahun_ajaran.kode)} &nbsp;|&nbsp;
-            Guru: <b>${esc(me.nama_lengkap)}</b>
-          </div>
-          <div class="catatan">
-            Formulir cadangan. Nilai yang sudah tersimpan di sistem ikut tercetak. Kolom kosong belum diisi.
-            Urutan kolom sama dengan tabel input nilai.
-          </div>
-          ${bagianHtml}
-          <div class="ttd">
-            <div>
-              Tangerang Selatan, ____________<br><br><br><br>
-              ( ........................................ )<br>
-              Guru Pengajar
+          <div class="isi">
+            <h3>FORMULIR NILAI</h3>
+            <div class="meta">
+              Kelas: <b>${esc(kelas)}</b> &nbsp;|&nbsp;
+              Semester ${semLabel} TA ${esc(sem.tahun_ajaran.kode)} &nbsp;|&nbsp;
+              Guru: <b>${esc(me.nama_lengkap)}</b>
+            </div>
+            <div class="catatan">
+              Formulir cadangan. Nilai yang sudah tersimpan di sistem ikut tercetak. Kolom kosong belum diisi.
+              Urutan kolom sama dengan tabel input nilai.
+            </div>
+            ${bagianHtml}
+            <div class="ttd">
+              <div>
+                Tangerang Selatan, ____________<br><br><br><br>
+                ( ........................................ )<br>
+                Guru Pengajar
+              </div>
             </div>
           </div>`;
       }
