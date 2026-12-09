@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekrutmen Pegawai - Kuttab Al-Kalam</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<style>
+  :root { --kuning: #f2c94c; --hitam: #1a1a1a; --biru: #e6f4fb; }
+  body { background: var(--biru); font-family: Arial, sans-serif; color: var(--hitam); }
+  .header { background: var(--hitam); border-bottom: 4px solid var(--kuning); color: var(--kuning); padding: 18px 16px; text-align: center; }
+  .header img { height: 90px; }
+  .header h1 { font-size: 20px; margin: 8px 0 2px; font-weight: 700; }
+  .header small { color: #ddd; }
+  .wrap { max-width: 720px; margin: 20px auto; padding: 0 12px 40px; }
+  .card { border-top: 3px solid var(--kuning); margin-bottom: 16px; }
+  .card-header { background: #bfe3f5; font-weight: 600; }
+  .btn-kuning { background: var(--kuning); color: var(--hitam); border: none; font-weight: 600; }
+  .btn-kuning:hover { background: #e0b53a; color: var(--hitam); }
+  .btn-kuning:disabled { opacity: .5; }
+  .bagian { font-weight: 700; color: var(--hitam); border-bottom: 1px solid #ddd; margin: 14px 0 10px; padding-bottom: 4px; }
+  .honeypot { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <img src="logo.png" alt="Logo Kuttab Al-Kalam">
+  <h1>Rekrutmen Pegawai</h1>
+  <small>Kuttab Al-Kalam</small>
+</div>
+
+<div class="wrap">
+  <div id="sukses" class="card d-none">
+    <div class="card-body text-center">
+      <h4 class="font-weight-bold mb-2">Alhamdulillah, lamaran ananda telah kami terima</h4>
+      <p class="text-muted mb-3">
+        Kode pendaftaran Anda:<br>
+        <b id="kodeSukses" style="font-size:18px;user-select:all"></b>
+      </p>
+      <p class="text-muted small mb-0">
+        Simpan kode ini. Informasi jadwal interview akan disampaikan melalui WhatsApp dan email.
+      </p>
+    </div>
+  </div>
+
+  <form id="formRekrut" class="card" novalidate>
+    <div class="card-header">Formulir Lamaran</div>
+    <div class="card-body">
+      <div class="honeypot"><input id="website" tabindex="-1" autocomplete="off"></div>
+
+      <div class="bagian">Identitas</div>
+      <div class="form-row">
+        <div class="col-md-6 form-group"><label class="small mb-1">Nama lengkap (sesuai KTP) *</label>
+          <input id="nama_lengkap" class="form-control" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">NIK *</label>
+          <input id="nik" class="form-control" maxlength="16" inputmode="numeric" placeholder="16 digit" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Jenis kelamin *</label>
+          <select id="jenis_kelamin" class="form-control" required>
+            <option value="">-- pilih --</option>
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+          </select></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Tempat lahir *</label>
+          <input id="tempat_lahir" class="form-control" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Tanggal lahir *</label>
+          <input id="tanggal_lahir" type="date" class="form-control" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Agama *</label>
+          <input id="agama" class="form-control" value="Islam" required></div>
+        <div class="col-md-12 form-group"><label class="small mb-1">Nama ibu kandung *</label>
+          <input id="nama_ibu_kandung" class="form-control" required></div>
+      </div>
+
+      <div class="bagian">Alamat sesuai KK</div>
+      <div class="form-group"><label class="small mb-1">Alamat (nama jalan / perumahan / kampung) *</label>
+        <input id="alamat_jalan_kk" class="form-control" required></div>
+      <div class="form-row">
+        <div class="col-4 form-group"><label class="small mb-1">RT *</label>
+          <input id="rt_kk" class="form-control" maxlength="3" inputmode="numeric" required></div>
+        <div class="col-4 form-group"><label class="small mb-1">RW *</label>
+          <input id="rw_kk" class="form-control" maxlength="3" inputmode="numeric" required></div>
+        <div class="col-4 form-group"><label class="small mb-1">Kode pos *</label>
+          <input id="kode_pos_kk" class="form-control" maxlength="5" inputmode="numeric" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Desa / Kelurahan *</label>
+          <input id="desa_kelurahan_kk" class="form-control" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Kecamatan *</label>
+          <input id="kecamatan_kk" class="form-control" required></div>
+      </div>
+
+      <div class="bagian">Alamat domisili</div>
+      <div class="form-group"><label class="small mb-1">Alamat domisili saat ini *</label>
+        <textarea id="alamat_domisili" rows="2" class="form-control" required></textarea>
+        <small class="text-muted">Isi sama dengan alamat KK jika tidak berbeda.</small></div>
+
+      <div class="bagian">Kontak</div>
+      <div class="form-row">
+        <div class="col-md-6 form-group"><label class="small mb-1">Email aktif *</label>
+          <input id="email" type="email" class="form-control" required></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Nomor HP (WhatsApp) *</label>
+          <input id="nomor_hp" type="tel" class="form-control" placeholder="Contoh: 081234567890" required></div>
+      </div>
+
+      <div class="bagian">Pendidikan</div>
+      <div class="form-row">
+        <div class="col-md-6 form-group"><label class="small mb-1">Jenjang pendidikan terakhir *</label>
+          <select id="jenjang_pendidikan" class="form-control" required>
+            <option value="">-- pilih --</option>
+            <option>SMA/SMK/MA</option>
+            <option>D3</option>
+            <option>S1</option>
+            <option>S2</option>
+            <option>S3</option>
+          </select></div>
+        <div class="col-md-6 form-group"><label class="small mb-1">Program studi *</label>
+          <input id="program_studi" class="form-control" required></div>
+      </div>
+
+      <div class="bagian">Lamaran</div>
+      <div class="form-group"><label class="small mb-1">Posisi yang dilamar</label>
+        <input id="posisi" class="form-control" placeholder="Contoh: Guru Tahfidz"></div>
+      <div class="form-group"><label class="small mb-1">Pengalaman mengajar atau kerja (opsional)</label>
+        <textarea id="pengalaman" rows="3" class="form-control"></textarea></div>
+
+      <button type="submit" class="btn btn-kuning btn-block mt-3" id="btnKirim">
+        <i class="fas fa-paper-plane"></i> Kirim Lamaran
+      </button>
+      <div id="pesan" class="mt-2 text-danger font-weight-bold"></div>
+    </div>
+  </form>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_Oq_to1zgHLnachvWYLV_yA_DoOTGI3s";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
+
+  const $ = id => document.getElementById(id);
+  const val = id => $(id).value.trim();
+  const pesan = t => { $("pesan").textContent = t; };
+  const titleCase = s => (s || "").trim().toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+
+  $("formRekrut").addEventListener("submit", async e => {
+    e.preventDefault();
+    if ($("website").value) return;
+    pesan("");
+
+    if (!$("formRekrut").checkValidity()) { $("formRekrut").reportValidity(); return; }
+
+    const nik = val("nik").replace(/\s/g, "");
+    if (!/^\d{16}$/.test(nik)) return pesan("NIK harus 16 digit angka.");
+
+    const hp = val("nomor_hp").replace(/\D/g, "");
+    if (!/^(0|62)\d{8,13}$/.test(hp)) return pesan("Nomor HP tidak valid. Contoh: 081234567890");
+
+    const btn = $("btnKirim");
+    btn.disabled = true;
+    try {
+      const { data: kode, error } = await sb.rpc("rekrutmen_daftar", {
+        p: {
+          nama_lengkap: titleCase(val("nama_lengkap")),
+          nik,
+          jenis_kelamin: $("jenis_kelamin").value,
+          tempat_lahir: val("tempat_lahir"),
+          tanggal_lahir: $("tanggal_lahir").value,
+          agama: val("agama"),
+          nama_ibu_kandung: val("nama_ibu_kandung"),
+          alamat_jalan_kk: val("alamat_jalan_kk"),
+          rt_kk: val("rt_kk"),
+          rw_kk: val("rw_kk"),
+          kode_pos_kk: val("kode_pos_kk"),
+          desa_kelurahan_kk: val("desa_kelurahan_kk"),
+          kecamatan_kk: val("kecamatan_kk"),
+          alamat_domisili: val("alamat_domisili"),
+          email: val("email"),
+          nomor_hp: hp,
+          jenjang_pendidikan: $("jenjang_pendidikan").value,
+          program_studi: val("program_studi"),
+          posisi: val("posisi"),
+          pengalaman: val("pengalaman")
+        }
+      });
+      if (error) throw new Error(error.message);
+
+      $("kodeSukses").textContent = kode;
+      $("formRekrut").classList.add("d-none");
+      $("sukses").classList.remove("d-none");
+      window.scrollTo(0, 0);
+    } catch (err) {
+      pesan(err.message);
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
