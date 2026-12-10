@@ -347,7 +347,7 @@ ${blok}
         const ids = santriC.map(s => s.id);
 
              const [bn, at, nl, ib, ut, ul] = await Promise.all([
-          sb.from("bobot_nilai").select("mapel_id, komponen_id, bobot, komponen:komponen_id(kode, nama, urutan)")
+          sb.from("bobot_nilai").select("mapel_id, komponen_id, bobot, label, komponen:komponen_id(kode, nama, urutan)")
             .in("mapel_id", mids),
           sb.from("ujian_harian_atur").select("mapel_id, jumlah")
             .eq("semester_id", sem.id).eq("rombel_id", rid).in("mapel_id", mids),
@@ -370,7 +370,7 @@ ${blok}
         (bn.data || []).forEach(b => {
           if (!b.komponen || Number(b.bobot) <= 0) return;
           if (b.komponen.kode === "kehadiran") return;
-          (komponenMap[b.mapel_id] ||= []).push({ id: b.komponen_id, ...b.komponen });
+          (komponenMap[b.mapel_id] ||= []).push({ id: b.komponen_id, ...b.komponen, nama: b.label || b.komponen.nama });
         });
 
         const nilaiMap = {};
@@ -539,7 +539,7 @@ ${isi}
 
         const komponen = (bn.data || [])
           .filter(b => b.komponen && Number(b.bobot) > 0 && !["kehadiran", "uas"].includes(b.komponen.kode))
-          .map(b => ({ id: b.komponen_id, ...b.komponen }))
+          .map(b => ({ id: b.komponen_id, ...b.komponen, nama: b.label || b.komponen.nama }))
           .sort((a, b) => a.urutan - b.urutan);
         const ujianK = komponen.find(k => k.kode === "ujian_periodik");
         punyaUjian = !!ujianK;
