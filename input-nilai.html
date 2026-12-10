@@ -26,17 +26,77 @@
 <script src="ui.js"></script>
 
 <script>
+  // ===== KONSTANTA =====
+  const IBADAH_KOLOM = [
+    ["praktik_sholat", "Praktik Sholat"],
+    ["praktik_wudhu", "Praktik Wudhu"],
+    ["hafalan_hadits", "Hafalan Hadits"],
+    ["hafalan_doa", "Hafalan Doa"]
+  ];
+
+  const CSS_FORM = `
+    @page { size: A4 portrait; margin: 0; }
+    body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
+    .kop { display: block; width: 100%; margin: 0; }
+    .isi { padding: 8mm 20mm 12mm; }
+    h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
+    .meta { font-size: 10px; margin-bottom: 6px; }
+    .catatan { font-size: 9px; color: #444; margin-bottom: 6px; }
+    .mapel { margin-top: 8px; page-break-inside: avoid; }
+    .mapel h4 { font-size: 11px; margin: 0 0 3px; border-bottom: 1px solid #000; padding-bottom: 2px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; font-size: 9px; word-wrap: break-word; }
+    th { font-weight: bold; }
+    td.nama, th.nama { text-align: left; }
+    .ttd { margin-top: 8mm; display: flex; justify-content: flex-end; font-size: 10px; page-break-inside: avoid; }
+    .ttd > div { width: 70mm; text-align: center; }
+  `;
+
+  const MODAL_REKAP = `
+    <div class="modal fade" id="modalRekap" tabindex="-1" role="dialog">
+      <div class="modal-dialog modal-xl" role="document" style="max-width:96vw;">
+        <div class="modal-content">
+          <div class="modal-header" style="background:#1a1a1a;color:#f2c94c;">
+            <h5 class="modal-title"><i class="fas fa-table"></i> Rekap Nilai</h5>
+            <button type="button" class="close" data-dismiss="modal" style="color:#f2c94c;opacity:1;">&times;</button>
+          </div>
+          <div class="modal-body p-0">
+            <iframe id="iframeRekap" style="width:100%;height:75vh;border:0;"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const MODAL_DESK = `
+    <div class="modal fade" id="modalDeskripsi" tabindex="-1" role="dialog">
+      <div class="modal-dialog modal-xl" role="document" style="max-width:96vw;">
+        <div class="modal-content">
+          <div class="modal-header" style="background:#1a1a1a;color:#f2c94c;">
+            <h5 class="modal-title"><i class="fas fa-eye"></i> Preview Deskripsi Rapor</h5>
+            <button type="button" class="close" data-dismiss="modal" style="color:#f2c94c;opacity:1;">&times;</button>
+          </div>
+          <div class="modal-body p-0">
+            <iframe id="iframeDeskripsi" style="width:100%;height:75vh;border:0;background:#fff;"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
   KUTTAB.halaman({
     aktif: "input-nilai",
     judul: "Input Nilai",
-    roles: ["admin", "guru"],
+    roles: ["admin", "guru", "kepala"],
     render: async ({ sb, me, sem, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
       if (!sem) {
         konten.innerHTML = '<div class="alert alert-warning">Belum ada semester aktif.</div>';
         return;
       }
+
       const ganjil = sem.nomor === 1;
+      // Hak isi dan ubah nilai: admin dan kepala
       const admin = me.peran === "admin" || me.peran === "kepala";
+      // Hak hapus nilai ujian ke-N: admin saja
+      const adminMurni = me.peran === "admin";
 
       const { data: pm, error } = await sb.from("penugasan_mapel")
         .select("rombel_id, pegawai_id, rombel:rombel_id(id, nama, tahun_ajaran_id), mapel:mapel_id(id, kode, nama, urutan)");
@@ -125,11 +185,11 @@
 
       rombelSel.innerHTML = rombelOpts.map(([id, nama]) => `<option value="${id}">${esc(nama)}</option>`).join("");
 
-      const info = t => {
+      function info(t) {
         $("tabel").innerHTML = "";
         $("simpan").style.display = "none";
         $("info").textContent = t || "";
-      };
+      }
 
       function isiMapel() {
         const r = Number(rombelSel.value);
@@ -151,54 +211,25 @@
       $("btnJumlah").onclick = simpanJumlah;
       $("btnHapusUjian").onclick = hapusUjianKe;
       $("btnRekap").onclick = bukaRekap;
-      $("btnPreviewDeskripsi").onclick = bukaPreviewDeskripsi;      
+      $("btnPreviewDeskripsi").onclick = bukaPreviewDeskripsi;
       $("btnCetak").onclick = bukaCetak;
 
       isiMapel();
       gantiMode();
 
       // ===== REKAP DI DALAM DIALOG =====
-      const MODAL_HTML = `
-        <div class="modal fade" id="modalRekap" tabindex="-1" role="dialog">
-          <div class="modal-dialog modal-xl" role="document" style="max-width:96vw;">
-            <div class="modal-content">
-              <div class="modal-header" style="background:#1a1a1a;color:#f2c94c;">
-                <h5 class="modal-title"><i class="fas fa-table"></i> Rekap Nilai</h5>
-                <button type="button" class="close" data-dismiss="modal" style="color:#f2c94c;opacity:1;">&times;</button>
-              </div>
-              <div class="modal-body p-0">
-                <iframe id="iframeRekap" style="width:100%;height:75vh;border:0;"></iframe>
-              </div>
-            </div>
-          </div>
-        </div>`;
-
       function bukaRekap() {
         const rid = Number(rombelSel.value), mid = Number(mapelSel.value);
         if (!rid || !mid) return peringatan("Pilih kelas dan mapel terlebih dahulu.");
         if (!document.getElementById("modalRekap")) {
-          document.body.insertAdjacentHTML("beforeend", MODAL_HTML);
+          document.body.insertAdjacentHTML("beforeend", MODAL_REKAP);
         }
         document.getElementById("iframeRekap").src =
           `rekap-nilai.html?embed=1&rombel=${rid}&mapel=${mid}`;
         jQuery("#modalRekap").modal("show");
       }
-      // ===== PREVIEW DESKRIPSI RAPOR (hanya bagian deskripsi) =====
-      const MODAL_DESK = `
-        <div class="modal fade" id="modalDeskripsi" tabindex="-1" role="dialog">
-          <div class="modal-dialog modal-xl" role="document" style="max-width:96vw;">
-            <div class="modal-content">
-              <div class="modal-header" style="background:#1a1a1a;color:#f2c94c;">
-                <h5 class="modal-title"><i class="fas fa-eye"></i> Preview Deskripsi Rapor</h5>
-                <button type="button" class="close" data-dismiss="modal" style="color:#f2c94c;opacity:1;">&times;</button>
-              </div>
-              <div class="modal-body p-0">
-                <iframe id="iframeDeskripsi" style="width:100%;height:75vh;border:0;background:#fff;"></iframe>
-              </div>
-            </div>
-          </div>
-        </div>`;
 
+      // ===== PREVIEW DESKRIPSI (hanya deskripsi, per santri) =====
       async function bukaPreviewDeskripsi() {
         const rid = Number(rombelSel.value);
         if (!rid) return peringatan("Pilih kelas terlebih dahulu.");
@@ -217,7 +248,6 @@
       async function htmlPreviewDeskripsi(rid) {
         const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
 
-        // Mapel di kelas ini yang boleh dilihat akun ini (admin: semua)
         const mapelKelas = [...new Map(
           penugasan.filter(x => x.rombel_id === rid).map(x => [x.mapel.id, x.mapel])
         ).values()].sort((a, b) => a.urutan - b.urutan);
@@ -306,31 +336,13 @@ ${blok}
 </body>
 </html>`;
       }
-      // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih, portrait =====
-      const CSS_FORM = `
-        @page { size: A4 portrait; margin: 0; }
-        body { font-family: Arial, sans-serif; color: #111; font-size: 10px; margin: 0; }
-        .kop { display: block; width: 100%; margin: 0; }
-        .isi { padding: 8mm 20mm 12mm; } 
-        h3 { text-align: center; font-size: 13px; margin: 6px 0 4px; }
-        .meta { font-size: 10px; margin-bottom: 6px; }
-        .catatan { font-size: 9px; color: #444; margin-bottom: 6px; }
-        .mapel { margin-top: 8px; page-break-inside: avoid; }
-        .mapel h4 { font-size: 11px; margin: 0 0 3px; border-bottom: 1px solid #000; padding-bottom: 2px; }
-        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; font-size: 9px; word-wrap: break-word; }
-        th { font-weight: bold; }
-        td.nama, th.nama { text-align: left; }
-        .ttd { margin-top: 8mm; display: flex; justify-content: flex-end; font-size: 10px; page-break-inside: avoid; }
-        .ttd > div { width: 70mm; text-align: center; }
-      `;
 
+      // ===== FORMULIR CETAK: semua mapel yang diajarkan akun ini di kelas terpilih =====
       async function htmlFormulirSemua() {
         const rid = Number(rombelSel.value);
         const kelas = rombelSel.selectedOptions[0] ? rombelSel.selectedOptions[0].textContent : "";
         const semLabel = sem.nomor === 1 ? "Ganjil" : "Genap";
 
-        // Hanya mapel yang diajarkan akun ini di kelas terpilih (admin melihat semua)
         const mapelDiajar = [...new Map(
           penugasan.filter(x => x.rombel_id === rid).map(x => [x.mapel.id, x.mapel])
         ).values()].sort((a, b) => a.urutan - b.urutan);
@@ -346,7 +358,7 @@ ${blok}
         if (!santriC.length) { peringatan("Belum ada santri di kelas ini."); return null; }
         const ids = santriC.map(s => s.id);
 
-             const [bn, at, nl, ib, ut, ul] = await Promise.all([
+        const [bn, at, nl, ib, ut, ul] = await Promise.all([
           sb.from("bobot_nilai").select("mapel_id, komponen_id, bobot, label, komponen:komponen_id(kode, nama, urutan)")
             .in("mapel_id", mids),
           sb.from("ujian_harian_atur").select("mapel_id, jumlah")
@@ -361,7 +373,6 @@ ${blok}
             .eq("semester_id", sem.id).in("mapel_id", mids).in("santri_id", ids)
         ]);
         for (const r of [bn, at, nl, ib, ut, ul]) if (r.error) { gagal(r.error); return null; }
-        for (const r of [bn, at, nl, ib]) if (r.error) { gagal(r.error); return null; }
 
         const jumlahMap = {};
         (at.data || []).forEach(a => jumlahMap[a.mapel_id] = a.jumlah);
@@ -370,7 +381,10 @@ ${blok}
         (bn.data || []).forEach(b => {
           if (!b.komponen || Number(b.bobot) <= 0) return;
           if (b.komponen.kode === "kehadiran") return;
-          (komponenMap[b.mapel_id] ||= []).push({ id: b.komponen_id, ...b.komponen, nama: b.label || b.komponen.nama });
+          (komponenMap[b.mapel_id] ||= []).push({
+            id: b.komponen_id, kode: b.komponen.kode, urutan: b.komponen.urutan,
+            nama: b.label || b.komponen.nama
+          });
         });
 
         const nilaiMap = {};
@@ -378,10 +392,11 @@ ${blok}
 
         const ibadahMap = {};
         (ib.data || []).forEach(d => ibadahMap[d.santri_id] = d);
+
         const uasTulisMap = {}, uasLisanMap = {};
         (ut.data || []).forEach(u => uasTulisMap[u.santri_id + "|" + u.mapel_id] = u.skor);
         (ul.data || []).forEach(u => uasLisanMap[u.santri_id + "|" + u.mapel_id] = u.skor);
-        // Susun bagian per mapel
+
         const bagian = [];
         mapelDiajar.forEach(m => {
           if (m.kode === "ibadah") {
@@ -448,9 +463,9 @@ ${blok}
             </table>
           </div>`).join("");
 
-                return `
-          <img class="kop" src="kop.png" alt="">
+        return `
           <div class="isi">
+            <img class="kop" src="kop.png" alt="">
             <h3>FORMULIR NILAI</h3>
             <div class="meta">
               Kelas: <b>${esc(kelas)}</b> &nbsp;|&nbsp;
@@ -500,6 +515,7 @@ ${isi}
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
+      // ===== TAMPIL =====
       async function tampil() {
         const rid = Number(rombelSel.value);
         mapelId = Number(mapelSel.value);
@@ -526,7 +542,7 @@ ${isi}
         const ids = santri.map(s => s.id);
 
         const [bn, nl, na, at] = await Promise.all([
-          sb.from("bobot_nilai").select("komponen_id, bobot, komponen:komponen_id(kode, nama, urutan)")
+          sb.from("bobot_nilai").select("komponen_id, bobot, label, komponen:komponen_id(kode, nama, urutan)")
             .eq("mapel_id", mapelId),
           sb.from("nilai").select("santri_id, komponen_id, item, nilai")
             .eq("semester_id", sem.id).eq("mapel_id", mapelId).in("santri_id", ids),
@@ -537,10 +553,16 @@ ${isi}
         ]);
         for (const r of [bn, nl, na, at]) if (r.error) return gagal(r.error);
 
+        // Nilai UAS diinput di Koreksi UAS, jadi tidak ditampilkan di sini.
+        // Label komponen memakai kolom label (misalnya "Progres" untuk tahfidz dan tilawah).
         const komponen = (bn.data || [])
           .filter(b => b.komponen && Number(b.bobot) > 0 && !["kehadiran", "uas"].includes(b.komponen.kode))
-          .map(b => ({ id: b.komponen_id, ...b.komponen, nama: b.label || b.komponen.nama }))
+          .map(b => ({
+            id: b.komponen_id, kode: b.komponen.kode, urutan: b.komponen.urutan,
+            nama: b.label || b.komponen.nama
+          }))
           .sort((a, b) => a.urutan - b.urutan);
+
         const ujianK = komponen.find(k => k.kode === "ujian_periodik");
         punyaUjian = !!ujianK;
         ujianKomponenId = ujianK ? ujianK.id : null;
@@ -550,10 +572,10 @@ ${isi}
         akhir = {};
         (na.data || []).forEach(a => akhir[a.santri_id] = a);
 
-        // Jika belum diatur guru, pakai nomor ujian tertinggi yang sudah ada (minimal 1)
+        // Jika belum diatur, pakai nomor ujian tertinggi yang sudah ada (minimal 1)
         const terbesar = ujianK
           ? Math.max(0, ...(nl.data || [])
-              .filter(n => n.komponen_id === ujianK.id && /^\d+$/.test(n.item))
+              .filter(n => n.komponen_id === ujianK.id && /^\d+$/.test(n.item || ""))
               .map(n => Number(n.item)))
           : 0;
         belumDiatur = !at.data;
@@ -573,7 +595,7 @@ ${isi}
         });
 
         $("wrapJumlah").style.display = punyaUjian ? "" : "none";
-        $("wrapHapus").style.display = (punyaUjian && admin) ? "" : "none";        
+        $("wrapHapus").style.display = punyaUjian && adminMurni ? "" : "none";
         jumlahIn.value = jumlahAktif;
 
         renderNilai();
@@ -613,7 +635,7 @@ ${isi}
         $("info").textContent = t;
       }
 
-      // Guru atau admin menentukan jumlah ujian harian untuk kelas dan mapel ini
+      // Guru, kepala, atau admin menentukan jumlah ujian harian untuk kelas dan mapel ini
       async function simpanJumlah() {
         const n = Number(jumlahIn.value);
         if (!Number.isInteger(n) || n < 1 || n > 10) return peringatan("Jumlah ujian harian harus 1 sampai 10.");
@@ -629,7 +651,8 @@ ${isi}
         toast("Jumlah ujian harian " + n + " tersimpan.");
         tampil();
       }
-            // Admin menghapus nilai satu nomor ujian untuk seluruh kelas di mapel ini
+
+      // Admin menghapus nilai satu nomor ujian untuk seluruh kelas di mapel ini
       async function hapusUjianKe() {
         const n = Number(jumlahIn.value);
         if (!Number.isInteger(n) || n < 1) return peringatan("Isi nomor ujian yang akan dihapus.");
@@ -663,14 +686,8 @@ ${isi}
         toast("Nilai ujian ke-" + n + " dihapus (" + data + " nilai).");
         tampil();
       }
-      // ===== MODE IBADAH (empat penyusun, nilai = rata-rata kolom yang terisi) =====
-      const IBADAH_KOLOM = [
-        ["praktik_sholat", "Praktik Sholat"],
-        ["praktik_wudhu", "Praktik Wudhu"],
-        ["hafalan_hadits", "Hafalan Hadits"],
-        ["hafalan_doa", "Hafalan Doa"]
-      ];
 
+      // ===== MODE IBADAH (empat penyusun, nilai = rata-rata kolom yang terisi) =====
       function rataIbadah(d) {
         const isi = IBADAH_KOLOM.map(([k]) => d[k])
           .filter(v => v != null && v !== "" && !isNaN(Number(v)))
@@ -786,7 +803,7 @@ ${isi}
         }
       }
 
-            async function simpanNilai() {
+      async function simpanNilai() {
         const rows = [], salah = [], kosong = [];
 
         document.querySelectorAll("#tabel input[data-santri]").forEach(inp => {
@@ -822,10 +839,10 @@ ${isi}
           return peringatan("Ada nilai di luar 0 sampai 100. Kotak merah perlu diperbaiki.");
         }
 
-        // Hanya admin yang boleh menghapus nilai
+        // Guru tidak boleh menghapus nilai; admin dan kepala boleh
         if (kosong.length && !admin) {
           kosong[0].el.focus();
-          return peringatan("Ada " + kosong.length + " nilai yang dikosongkan. Hanya admin yang dapat menghapus nilai. Isi 0 bila nilainya nol.");
+          return peringatan("Ada " + kosong.length + " nilai yang dikosongkan. Hanya admin atau kepala yang dapat menghapus nilai. Isi 0 bila nilainya nol.");
         }
 
         // Setiap santri wajib punya minimal satu nilai ujian, dihitung setelah penghapusan
