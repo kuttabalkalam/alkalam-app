@@ -8,11 +8,12 @@ const KUTTAB = (() => {
 
   const WARNA_TOMBOL = "#1a1a1a";
 
-  // Daftar menu. roles = peran default. quranSaja = hanya guru yang punya mapel Quran.
-  // terkunci = hanya admin, tidak bisa diubah dari Hak Akses Menu.
+  // roles = peran default. quranSaja = hanya guru yang punya mapel Quran.
+  // terkunci = hanya admin dan kepala (guru dan staf tidak bisa).
+  // hanyaAdmin = hanya admin (kepala pun tidak).
   const MENU = [
     { key: "dashboard", label: "Beranda", href: "dashboard.html", icon: "fa-home", roles: ["admin","kepala","staf","guru"] },
-    { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"], terkunci: true },
+    { key: "user-access", label: "User Access", href: "user-access.html", icon: "fa-user-lock", roles: ["admin"], terkunci: true, hanyaAdmin: true },
     { key: "data-siswa", label: "Data Siswa", href: "data-siswa.html", icon: "fa-user-graduate", roles: ["admin","kepala","staf","guru"] },
     { key: "koreksi-uas", label: "Koreksi UAS", href: "koreksi-uas.html", icon: "fa-file-signature", roles: ["admin","guru"] },
     { key: "input-nilai", label: "Input Nilai", href: "input-nilai.html", icon: "fa-pen", roles: ["admin","guru"] },
@@ -49,7 +50,8 @@ const KUTTAB = (() => {
   function pesanError(err) {
     const m = String((err && err.message) || err || "");
     for (const [re, teks] of PETA_ERROR) if (re.test(m)) return teks;
-    if (/^Hanya |tidak terdaftar|tidak berhak|sudah penuh|khusus|belum siap|Belum ada|harus|tidak bisa|Tahun ajaran|Biaya SPP|tidak sesuai/i.test(m)) return m;    console.error(err);
+    if (/^Hanya |tidak terdaftar|tidak berhak|sudah penuh|khusus|belum siap|Belum ada|harus|tidak bisa|Tahun ajaran|Biaya SPP|tidak sesuai/i.test(m)) return m;
+    console.error(err);
     return "Terjadi kesalahan. Coba lagi, atau hubungi admin.";
   }
 
@@ -103,13 +105,15 @@ const KUTTAB = (() => {
     }
 
     // Urutan aturan:
-    // 1. Menu terkunci: hanya admin, apa pun isi role_menu
-    // 2. Admin selalu boleh
-    // 3. Mapel Quran untuk guru
-    // 4. Pengaturan role_menu, lalu default roles
+    // 1. hanyaAdmin: hanya admin
+    // 2. admin dan kepala: semua menu
+    // 3. terkunci: selain admin dan kepala tidak boleh
+    // 4. mapel Quran untuk guru
+    // 5. pengaturan role_menu, lalu default roles
     const bisaMenu = m => {
-      if (m.terkunci) return me.peran === "admin";
-      if (me.peran === "admin") return true;
+      if (m.hanyaAdmin) return me.peran === "admin";
+      if (me.peran === "admin" || me.peran === "kepala") return true;
+      if (m.terkunci) return false;
       if (m.quranSaja && me.peran === "guru" && !punyaQuran) return false;
       if (Object.prototype.hasOwnProperty.call(akses, m.key)) return akses[m.key];
       return m.roles.includes(me.peran);
@@ -117,11 +121,12 @@ const KUTTAB = (() => {
 
     const menu = MENU.filter(bisaMenu);
 
-    // Pengecekan halaman: halaman yang ada di MENU mengikuti aturan menu, halaman lain memakai roles
+    // Pengecekan halaman: halaman yang ada di MENU mengikuti aturan menu.
+    // Halaman di luar MENU: kepala selalu boleh, selain itu mengikuti roles.
     const menuHalaman = MENU.find(m => m.key === aktif);
     if (menuHalaman) {
       if (!bisaMenu(menuHalaman)) return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
-    } else if (roles && !roles.includes(me.peran)) {
+    } else if (roles && !roles.includes(me.peran) && me.peran !== "kepala") {
       return tanpaAkses("Halaman ini tidak tersedia untuk akun Anda.");
     }
 
