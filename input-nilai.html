@@ -36,7 +36,7 @@
         return;
       }
       const ganjil = sem.nomor === 1;
-      const admin = me.peran === "admin";
+      const admin = me.peran === "admin" || me.peran === "kepala";
 
       const { data: pm, error } = await sb.from("penugasan_mapel")
         .select("rombel_id, pegawai_id, rombel:rombel_id(id, nama, tahun_ajaran_id), mapel:mapel_id(id, kode, nama, urutan)");
