@@ -296,6 +296,7 @@
         posisiList = ps.data || [];
         renderRekrut();
         renderForm();
+        await muatStatusForm();        
       }
 
       function aksiRekrut(r) {
@@ -889,6 +890,70 @@
       }
 
       // =====================================================================
+      // STATUS FORMULIR LAMARAN (buka dan tutup)
+      // =====================================================================
+      const PESAN_TUTUP_DEFAULT = "Saat ini pendaftaran belum dibuka. Silakan hubungi admin Kuttab Al-Kalam dan pantau media sosial kami untuk informasi lebih lanjut.";
+      let fmStatus = { buka: true, pesan: PESAN_TUTUP_DEFAULT };
+
+      async function muatStatusForm() {
+        const { data, error } = await sb.from("rekrutmen_status").select("buka, pesan").eq("id", 1).maybeSingle();
+        if (error) return gagal(error);
+        if (data) fmStatus = data;
+        renderStatusForm();
+      }
+
+      function renderStatusForm() {
+        $("fmStatus").innerHTML = `
+          <div class="d-flex justify-content-between align-items-start flex-wrap">
+            <div class="mr-3">
+              <h6 class="font-weight-bold mb-1">Status formulir lamaran</h6>
+              <span class="badge ${fmStatus.buka ? "badge-success" : "badge-secondary"}">${fmStatus.buka ? "Dibuka" : "Ditutup"}</span>
+              <small class="text-muted d-block mt-1">Pesan saat ditutup: ${esc(fmStatus.pesan)}</small>
+            </div>
+            <div class="mt-2 mt-md-0 text-nowrap">
+              <button class="btn btn-sm ${fmStatus.buka ? "btn-outline-danger" : "btn-success"}" id="btnStatusForm">
+                ${fmStatus.buka ? "Tutup formulir" : "Buka formulir"}
+              </button>
+              <button class="btn btn-sm btn-outline-dark ml-1" id="btnPesanForm">Ubah pesan</button>
+            </div>
+          </div>`;
+        $("btnStatusForm").onclick = toggleStatusForm;
+        $("btnPesanForm").onclick = ubahPesanForm;
+      }
+
+      async function simpanStatusForm(buka, pesan) {
+        const { error } = await sb.rpc("rekrutmen_set_status", { p_buka: buka, p_pesan: pesan });
+        if (error) return gagal(error);
+        toast(buka ? "Formulir dibuka." : "Formulir ditutup.");
+        muatStatusForm();
+      }
+
+      async function toggleStatusForm() {
+        if (fmStatus.buka) {
+          const ok = await konfirmasi("Tutup formulir lamaran?",
+            "Pelamar baru tidak bisa mengirim lamaran dan akan melihat pesan penutupan. Lamaran yang sudah masuk tetap tersimpan.");
+          if (ok) simpanStatusForm(false, fmStatus.pesan);
+        } else {
+          const ok = await konfirmasi("Buka formulir lamaran?", "Pelamar bisa kembali mengirim lamaran.");
+          if (ok) simpanStatusForm(true, fmStatus.pesan);
+        }
+      }
+
+      async function ubahPesanForm() {
+        const res = await Swal.fire({
+          title: "Pesan saat formulir ditutup",
+          input: "textarea",
+          inputValue: fmStatus.pesan,
+          showCancelButton: true,
+          confirmButtonText: "Simpan",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          inputValidator: v => (!v || !v.trim()) ? "Pesan wajib diisi." : null
+        });
+        if (res.isConfirmed) simpanStatusForm(fmStatus.buka, res.value.trim());
+      }
+      
+      // =====================================================================
       // KERANGKA TAB
       // =====================================================================
       konten.innerHTML = `
@@ -944,6 +1009,7 @@
         </div>
 
         <div id="tForm" style="display:none">
+          <div class="card card-outline card-danger"><div class="card-body" id="fmStatus"></div></div> 
           <div class="card card-outline card-info"><div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="font-weight-bold mb-0">Posisi lamaran</h6>
