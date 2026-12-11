@@ -97,6 +97,70 @@
     ["jenis_pendaftaran", "Jenis pendaftaran", "select", [["Siswa Baru", "Siswa Baru"], ["Pindahan", "Pindahan"]]]
   ];
 
+  // Susunan formulir wali. Harus sama dengan WALI_BAGIAN di wali.html.
+  const WALI_BAGIAN = [
+    ["PENANGANAN ANAK", [
+      ["bantuan_belajar", "Pernah mendapat bantuan pembelajaran dan/atau mengikuti tes Psikolog/Pedagog?", "yt"],
+      ["bantuan_belajar_ket", "Jika Ya, sebutkan dan sertakan hasilnya", "area"],
+      ["berkebutuhan_khusus", "Pernah berkebutuhan khusus?", "yt"],
+      ["berkebutuhan_khusus_ket", "Jika Ya, sebutkan dan sertakan hasilnya", "area"]
+    ]],
+    ["MAKAN DAN MINUM", [
+      ["makan_rumah", "Apakah anak terbiasa makan di rumah?", "yt"],
+      ["makan_rumah_ket", "Jika Tidak, di mana?", "txt"],
+      ["fast_food", "Apakah anak terbiasa makan makanan fast food?", "yt"],
+      ["makanan_favorit", "Makanan favorit anak", "txt"],
+      ["makanan_tidak_disuka", "Makanan yang tidak disukai anak", "txt"],
+      ["alergi", "Alergi terhadap makanan, minuman, atau obat tertentu", "txt"]
+    ]],
+    ["TIDUR", [
+      ["kamar_sendiri", "Apakah anak tidur di kamar sendiri?", "yt"],
+      ["tidur_dengan", "Dengan siapa anak tidur?", "txt"],
+      ["jam_tidur", "Jam tidur malam anak", "txt"],
+      ["jam_bangun", "Jam bangun pagi anak", "txt"],
+      ["tidur_lain", "Hal-hal lain yang perlu disampaikan berkaitan dengan kebiasaan tidur anak", "area"]
+    ]],
+    ["LINGKUNGAN RUMAH", [
+      ["fasilitas_hobi", "Adakah fasilitas khusus untuk menyalurkan hobi anak?", "yt"],
+      ["fasilitas_hobi_ket", "Jika Ya, sebutkan", "txt"],
+      ["uang_jajan", "Apakah anak mempunyai uang jajan sendiri?", "yt"],
+      ["uang_jajan_ket", "Jika Ya, jumlah, periode pemberian, dan biasanya digunakan untuk apa", "area"],
+      ["gadget", "Anak mendapatkan fasilitas di rumah: HP/Gadget", "yt"],
+      ["laptop", "Anak mendapatkan fasilitas di rumah: Laptop", "yt"],
+      ["internet", "Anak mendapatkan fasilitas di rumah: Internet", "yt"],
+      ["fasilitas_tempat_lain", "Jika tidak, apakah anak mendapatkannya di tempat lain? Sebutkan tempatnya", "txt"],
+      ["tanggung_jawab", "Adakah tanggung jawab rutin yang ditugaskan ke anak?", "yt"],
+      ["tanggung_jawab_ket", "Jika Ya, sebutkan", "area"],
+      ["orang_lain_di_rumah", "Adakah orang lain selain orang tua dan anak di rumah?", "yt"],
+      ["orang_lain_ket", "Bila Ya, sebutkan", "txt"],
+      ["kerabat_dekat", "Selain Ayah/Bunda, siapakah orang yang memiliki hubungan dekat dengan anak?", "txt"],
+      ["kegiatan_rumah", "Apa kegiatan yang paling sering dilakukan di rumah?", "area"]
+    ]],
+    ["AKTIVITAS SELAIN SEKOLAH", [
+      ["kegiatan_utama", "Apa kegiatan utama anak di luar kegiatan sekolah?", "txt"],
+      ["les", "Apakah anak mempunyai les atau pelajaran tambahan?", "txt"],
+      ["aktivitas_rumah_dengan", "Dengan siapa anak biasa melakukan aktivitas di rumah?", "txt"],
+      ["teman_sebaya", "Apakah anak sering bermain dengan teman sebaya?", "yt"],
+      ["jam_luar_rumah", "Berapa jam dalam sehari waktu yang digunakan untuk beraktivitas di luar rumah?", "txt"]
+    ]],
+    ["PEMBELAJARAN", [
+      ["sekolah_dicari", "Sekolah seperti apa yang Ayah/Bunda cari untuk anak?", "area"],
+      ["disiplin", "Mohon gambarkan metode disiplin yang Ayah/Bunda terapkan pada anak", "area"],
+      ["aturan_tv", "Mohon jelaskan aturan menonton televisi yang Ayah/Bunda terapkan", "area"],
+      ["aturan_internet", "Mohon jelaskan aturan penggunaan internet yang Ayah/Bunda terapkan", "area"],
+      ["media_komunikasi", "Sebutkan media komunikasi yang sering digunakan dengan anak", "area"],
+      ["masalah_belajar", "Apakah Ayah/Bunda merasa anak mempunyai masalah ketika belajar? Tolong jelaskan", "area"]
+    ]],
+    ["GAMBARAN TENTANG ANAK", [
+      ["hafalan_quran", "Hafalan Al-Qur'an berapa juz", "txt"],
+      ["hafalan_hadits", "Hafalan hadits berapa hadits", "txt"],
+      ["tilawah", "Kelancaran tilawah Al-Qur'an", "kur"],
+      ["berhitung", "Kemampuan berhitung", "kur"],
+      ["membaca", "Kemampuan membaca", "kur"],
+      ["menulis", "Kemampuan menulis", "kur"]
+    ]]
+  ];
+
   const namaTingkat = k => (TINGKAT.find(x => x[0] === String(k)) || [])[1] || "-";
   const titleCase = v => v.trim().toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
 
@@ -118,6 +182,10 @@
     const jam = String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0");
     return d.getDate() + " " + BULAN_SINGKAT[d.getMonth()] + " " + d.getFullYear() + ", " + jam;
   };
+
+  // Tanggal dalam zona WIB, ditambah sejumlah hari
+  const tanggalWib = (tambahHari = 0) =>
+    new Date(Date.now() + 7 * 3600000 + tambahHari * 86400000).toISOString().slice(0, 10);
 
   function formatJadwal(tgl, jam) {
     const d = new Date(tgl + "T00:00:00");
@@ -190,7 +258,7 @@
     if (error) KUTTAB.gagal(error);
   }
 
-    // ===== CETAK: PROFIL DAN SURAT PERNYATAAN ORANG TUA =====
+  // ===== CETAK: PROFIL DAN SURAT PERNYATAAN ORANG TUA =====
   const CSS_CETAK = `
     @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
@@ -224,6 +292,46 @@
 
   // Lebar kolom dikunci agar titik dua sejajar di semua segmen
   const COLS_PROFIL = `<colgroup><col style="width:9mm"><col style="width:62mm"><col style="width:4mm"><col></colgroup>`;
+  const COLS_WALI = `<colgroup><col style="width:9mm"><col style="width:95mm"><col style="width:4mm"><col></colgroup>`;
+
+  // Pilihan tanggal saat cetak. Hasil: { mode: "isi" | "kosong", tgl } atau null jika dibatalkan.
+  async function pilihTanggalCetak(judul) {
+    const hari = tanggalWib(0);
+    const r = await Swal.fire({
+      title: judul || "Tanggal tanda tangan",
+      html: `
+        <div class="text-left">
+          <div class="custom-control custom-radio mb-2">
+            <input class="custom-control-input" type="radio" name="swMode" id="swIsi" value="isi" checked>
+            <label class="custom-control-label" for="swIsi">Isi tanggal</label>
+          </div>
+          <input id="swTglTtd" type="date" class="form-control form-control-sm mb-3" value="${hari}">
+          <div class="custom-control custom-radio">
+            <input class="custom-control-input" type="radio" name="swMode" id="swKosong" value="kosong">
+            <label class="custom-control-label" for="swKosong">Kosongkan (diisi tangan saat tanda tangan)</label>
+          </div>
+        </div>`,
+      showCancelButton: true,
+      confirmButtonText: "Cetak",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#1a1a1a",
+      preConfirm: () => {
+        const mode = document.querySelector('input[name="swMode"]:checked').value;
+        const tgl = document.getElementById("swTglTtd").value;
+        if (mode === "isi" && !tgl) {
+          Swal.showValidationMessage("Pilih tanggal.");
+          return false;
+        }
+        return { mode, tgl };
+      }
+    });
+    return r.isConfirmed ? r.value : null;
+  }
+
+  // Baris tanggal untuk surat dan formulir: diisi, atau garis kosong
+  const barisTanggal = t => t && t.mode === "isi"
+    ? `<div class="baris-tgl"><span class="tgl-lbl">Tangerang Selatan, ${esc(tglLengkap(t.tgl))}</span></div>`
+    : `<div class="baris-tgl"><span class="tgl-lbl">Tangerang Selatan,</span><span class="tgl-isi"></span></div>`;
 
   function htmlProfil(s) {
     const jk = s.jenis_kelamin === "L" ? "Laki-laki" : s.jenis_kelamin === "P" ? "Perempuan" : "";
@@ -318,7 +426,7 @@
     </section>`;
   }
 
-  function htmlSurat() {
+  function htmlSurat(t) {
     const garis = n => Array.from({ length: n }, () => `<div class="garis"></div>`).join("");
     const pertanyaan = [
       "Apa yang Bapak & Ibu sudah lakukan untuk mendidik anak mempersiapkan aqil balighnya?",
@@ -335,20 +443,59 @@
     return `<section class="page">
       <img class="kop" src="kop.png" alt="">
       <div class="isi">
-        ${pertanyaan.map((t, i) => `
-          <div class="perj-q">${i + 1}. ${esc(t)}</div>
+        ${pertanyaan.map((t2, i) => `
+          <div class="perj-q">${i + 1}. ${esc(t2)}</div>
           ${garis(2)}`).join("")}
         <div class="perj-sub">Dengan bersungguh-sungguh dan penuh kesadaran kami menyatakan bahwa:</div>
-        ${pernyataan.map((t, i) => `
-          <div class="perj-item"><div class="n">${i + 1}.</div><div class="t">${esc(t)}</div></div>`).join("")}
+        ${pernyataan.map((t2, i) => `
+          <div class="perj-item"><div class="n">${i + 1}.</div><div class="t">${esc(t2)}</div></div>`).join("")}
         <div class="ttd-wrap">
           <div class="ttd">
-            <div class="baris-tgl">
-              <span class="tgl-lbl">Tangerang Selatan,</span>
-              <span class="tgl-isi"></span>
-            </div>
+            ${barisTanggal(t)}
             <div class="meterai">Meterai Rp. 10.000</div>
             <div class="ttd-nama">( ........................................ )</div>
+          </div>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
+  function htmlFormWali(s, t) {
+    const f = s.form_wali || {};
+    const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
+    const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
+      `<span class="cek"><span class="cb">${v === x ? "X" : ""}</span>${x}</span>`).join("");
+    const isi = (tipe, v) => tipe === "yt" ? yt(v) : tipe === "kur" ? kur(v) : teksKosong(v);
+
+    const bagian = WALI_BAGIAN.map(([judul, items]) => `
+      <div class="seg">
+        <div class="seg-judul">${esc(judul)}</div>
+        <table class="tbl">${COLS_WALI}
+          ${items.map(([k, l, tipe], i) => `<tr><td>${i + 1}.</td><td>${esc(l)}</td><td>:</td><td>${isi(tipe, f[k])}</td></tr>`).join("")}
+        </table>
+      </div>`).join("");
+
+    const pengisi = f.pengisi || "";
+    const label = pengisi === "Ibu" ? "Ibu/Wali" : "Ayah/Wali";
+
+    return `<section class="page">
+      <img class="kop" src="kop.png" alt="">
+      <div class="isi">
+        <h3 class="judul">PROFIL CALON SANTRI</h3>
+        <div class="seg">
+          <table class="tbl">${COLS_PROFIL}
+            <tr><td></td><td>Nama santri</td><td>:</td><td>${teksKosong(s.nama_lengkap)}</td></tr>
+            <tr><td></td><td>Tahun ajaran tujuan</td><td>:</td><td>${teksKosong(s.tahun_ajaran_masuk)}</td></tr>
+          </table>
+        </div>
+        ${bagian}
+        <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
+        <div class="ttd-wrap">
+          <div class="ttd">
+            ${barisTanggal(t)}
+            <div class="ttd-nama" style="margin-top:20mm">( ${teksKosong(f.nama_penanda) || "........................................"} )</div>
+            <div style="text-align:center">${label}</div>
           </div>
         </div>
       </div>
@@ -590,6 +737,11 @@
               ${baris("Alamat wali", s.wali_alamat)}
               ${baris("No. telp wali", s.wali_telp)}
               ${baris("Pekerjaan wali", s.wali_pekerjaan)}
+              ${bagian("Form Wali")}
+              ${baris("Status", s.form_wali_status)}
+              ${baris("Batas pengisian", tglLengkap(s.form_wali_batas))}
+              ${baris("Diisi oleh", s.form_wali && s.form_wali.pengisi ? s.form_wali.pengisi : null)}
+              ${baris("Waktu pengisian", waktuIndo(s.form_wali_isi_at))}
               ${bagian("Pendaftaran")}
               ${baris("Mendaftar untuk", namaTingkat(s.tingkat_masuk))}
               ${baris("Jenis pendaftaran", s.jenis_pendaftaran)}
@@ -624,6 +776,9 @@
         if (!s) return peringatan("Data calon tidak ditemukan.");
         if (!s.jadwal_interview) return peringatan("Jadwal interview belum diatur untuk calon ini.");
 
+        const t = await pilihTanggalCetak("Tanggal surat pernyataan");
+        if (!t) return;
+
         const w = window.open("", "_blank");
         if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
 
@@ -638,7 +793,100 @@
 </head>
 <body>
 ${htmlProfil(s)}
-${htmlSurat()}
+${htmlSurat(t)}
+</body>
+</html>`);
+        w.document.close();
+        w.addEventListener("load", () => setTimeout(() => w.print(), 300));
+      }
+
+      // ===== FORM WALI: kirim, status, dan cetak =====
+      function aksiWali(s) {
+        const st = s.form_wali_status || "Belum";
+        const badge = st === "Sudah diisi"
+          ? '<span class="badge badge-success">Sudah diisi</span>'
+          : st === "Dikirim"
+            ? '<span class="badge badge-info">Dikirim</span>'
+            : '<span class="badge badge-warning">Belum</span>';
+        const tombol = [];
+        if (st === "Sudah diisi") {
+          tombol.push(`<button class="btn btn-sm btn-outline-dark" data-cetakwali="${s.id}"><i class="fas fa-print"></i> Cetak form wali</button>`);
+        }
+        if (admin) {
+          tombol.push(`<button class="btn btn-sm btn-outline-success ${tombol.length ? "mt-1" : ""}" data-kirimwali="${s.id}">
+            <i class="fab fa-whatsapp"></i> ${st === "Belum" ? "Kirim" : "Kirim ulang"} form wali</button>`);
+        }
+        return `<div class="mb-1">${badge}</div>${tombol.join("")}`;
+      }
+
+      async function kirimFormWali(s) {
+        const r = await Swal.fire({
+          title: "Kirim form wali?",
+          html: `
+            <p class="small text-left">Pesan dikirim ke ayah dan ibu ${esc(s.nama_lengkap)}. Cukup salah satu yang mengisi.
+              Tautan sebelumnya tidak berlaku lagi.</p>
+            <label class="small mb-1">Batas pengisian (sebelum interview)</label>
+            <input id="swBatasWali" type="date" class="swal2-input" min="${tanggalWib(0)}" value="${tanggalWib(1)}">`,
+          showCancelButton: true,
+          confirmButtonText: "Kirim",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: () => {
+            const v = document.getElementById("swBatasWali").value;
+            if (!v) { Swal.showValidationMessage("Pilih batas pengisian."); return false; }
+            return v;
+          }
+        });
+        if (!r.isConfirmed) return;
+
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          if (!session) return peringatan("Sesi login habis. Muat ulang halaman.");
+
+          const res = await fetch(SB_URL + "/functions/v1/kirim-wa-wali", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify({ santri_id: s.id, batas: r.value })
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) return peringatan(j.error || ("Server membalas HTTP " + res.status));
+
+          if (j.terkirim > 0 && !(j.gagal && j.gagal.length)) {
+            toast("Form wali terkirim ke " + j.terkirim + " nomor.");
+          } else {
+            peringatan("WhatsApp belum terkirim: " + (j.gagal || []).join(", ") +
+              ". Tautan tetap berlaku dan bisa dibagikan manual: " + (j.link || "-"));
+          }
+        } catch (e) {
+          peringatan("Gagal menghubungi server: " + e.message);
+        }
+        loadCalon();
+      }
+
+      async function cetakFormWali(id) {
+        const { data: s, error } = await sb.from("santri")
+          .select("nama_lengkap, tahun_ajaran_masuk, form_wali, form_wali_status")
+          .eq("id", id).maybeSingle();
+        if (error) return gagal(error);
+        if (!s || s.form_wali_status !== "Sudah diisi") return peringatan("Formulir wali belum diisi.");
+
+        const t = await pilihTanggalCetak("Tanggal formulir wali");
+        if (!t) return;
+
+        const w = window.open("", "_blank");
+        if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+
+        w.document.open();
+        w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Form Wali - ${esc(s.nama_lengkap)}</title>
+<base href="${location.href}">
+<style>${CSS_CETAK}</style>
+</head>
+<body>
+${htmlFormWali(s, t)}
 </body>
 </html>`);
         w.document.close();
@@ -685,7 +933,7 @@ ${htmlSurat()}
       async function loadCalon() {
         const [calon, peng, tp] = await Promise.all([
           sb.from("santri")
-            .select("id, nama_lengkap, nik, tingkat_masuk, tahun_ajaran_masuk, jenis_pendaftaran, bukti_bayar_path, tahap_calon, jadwal_interview, batas_pelunasan, hp_ayah, hp_ibu, wa_diumumkan_at, created_at")
+            .select("id, nama_lengkap, nik, tingkat_masuk, tahun_ajaran_masuk, jenis_pendaftaran, bukti_bayar_path, tahap_calon, jadwal_interview, batas_pelunasan, hp_ayah, hp_ibu, wa_diumumkan_at, created_at, form_wali_status, form_wali_batas, form_wali_isi_at")
             .eq("status", "Calon Santri").order("created_at"),
           sb.from("pengaturan").select("nilai").eq("kunci", "tingkat_tertinggi_dibuka").maybeSingle(),
           sb.rpc("tahun_pendaftaran")
@@ -725,7 +973,7 @@ ${htmlSurat()}
           <p class="text-muted small mb-2">Periksa data dan bukti bayar. Atur TA tujuan, jadwal interview, lalu terima setelah interview.</p>
           <div class="tabel-wrap mb-4">
             <table class="table table-sm table-bordered bg-white">
-              <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>TA tujuan</th><th>Bukti</th><th>Tahap</th><th>Jadwal</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>TA tujuan</th><th>Bukti</th><th>Tahap</th><th>Jadwal</th><th>Form wali</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${belum.length ? belum.map((s, i) => `<tr>
                   <td>${i + 1}</td>
@@ -735,6 +983,7 @@ ${htmlSurat()}
                   <td>${bukti(s)}</td>
                   <td><span class="badge badge-${BADGE[s.tahap_calon] || "secondary"}">${esc(s.tahap_calon)}</span></td>
                   <td>${esc(s.jadwal_interview || "-")}</td>
+                  <td>${aksiWali(s)}</td>
                   <td class="text-nowrap">
                     <button class="btn btn-sm btn-outline-secondary" data-detail="${s.id}"><i class="fas fa-eye"></i> Detail</button>
                     ${s.jadwal_interview ? `<button class="btn btn-sm btn-outline-dark ml-1" data-cetak="${s.id}"><i class="fas fa-print"></i> Cetak</button>` : ""}
@@ -743,7 +992,7 @@ ${htmlSurat()}
                       <button class="btn btn-sm btn-outline-dark ml-1" data-jadwal="${s.id}"><i class="fas fa-calendar"></i> Jadwal</button>
                       ${s.tahap_calon === "Terjadwal" ? `<button class="btn btn-sm btn-kuning ml-1" data-terima="${s.id}"><i class="fas fa-user-check"></i> Terima</button>` : ""}`}
                   </td>
-                </tr>`).join("") : '<tr><td colspan="8" class="text-muted">Belum ada calon.</td></tr>'}
+                </tr>`).join("") : '<tr><td colspan="9" class="text-muted">Belum ada calon.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -764,7 +1013,7 @@ ${htmlSurat()}
             <table class="table table-sm table-bordered bg-white">
               <thead><tr>
                 ${admin ? '<th><input type="checkbox" id="cAll"></th>' : ""}
-                <th>No</th><th>Nama</th><th>Jenjang</th><th>TA tujuan</th><th>Batas pelunasan</th><th>Status WA</th><th>Aksi</th>
+                <th>No</th><th>Nama</th><th>Jenjang</th><th>TA tujuan</th><th>Batas pelunasan</th><th>Status WA</th><th>Form wali</th><th>Aksi</th>
               </tr></thead>
               <tbody>
                 ${diterima.length ? diterima.map((s, i) => {
@@ -778,6 +1027,7 @@ ${htmlSurat()}
                     <td>${esc(s.tahun_ajaran_masuk)}${bisa ? ' <span class="badge badge-success">berjalan</span>' : ' <span class="badge badge-secondary">menunggu TA aktif</span>'}</td>
                     <td>${tglIndoSingkat(s.batas_pelunasan)}</td>
                     <td>${statusWa(s)}</td>
+                    <td>${aksiWali(s)}</td>
                     <td class="text-nowrap">
                       <button class="btn btn-sm btn-outline-secondary" data-detail="${s.id}"><i class="fas fa-eye"></i> Detail</button>
                       ${s.jadwal_interview ? `<button class="btn btn-sm btn-outline-dark ml-1" data-cetak="${s.id}"><i class="fas fa-print"></i> Cetak</button>` : ""}
@@ -787,7 +1037,7 @@ ${htmlSurat()}
                         </button>` : (admin ? '<small class="text-danger ml-1">No. HP kosong</small>' : "")}
                     </td>
                   </tr>`;
-                }).join("") : '<tr><td colspan="8" class="text-muted">Belum ada calon yang diterima.</td></tr>'}
+                }).join("") : '<tr><td colspan="9" class="text-muted">Belum ada calon yang diterima.</td></tr>'}
               </tbody>
             </table>
           </div>`;
@@ -811,6 +1061,8 @@ ${htmlSurat()}
 
         p.querySelectorAll("[data-detail]").forEach(b => b.onclick = () => lihatDetail(Number(b.dataset.detail)));
         p.querySelectorAll("[data-cetak]").forEach(b => b.onclick = () => cetakDataCalon(Number(b.dataset.cetak)));
+        p.querySelectorAll("[data-cetakwali]").forEach(b => b.onclick = () => cetakFormWali(Number(b.dataset.cetakwali)));
+        p.querySelectorAll("[data-kirimwali]").forEach(b => b.onclick = () => kirimFormWali(byId[Number(b.dataset.kirimwali)]));
 
         if (admin) {
           document.getElementById("cAll").onchange = e => {
@@ -844,12 +1096,11 @@ ${htmlSurat()}
       }
 
       async function aturJadwal(s) {
-        const hariIni = new Date().toISOString().slice(0, 10);
         const r = await Swal.fire({
           title: "Jadwal interview",
           html: `
             <label class="small mb-1">Tanggal interview</label>
-            <input id="swTgl" type="date" class="swal2-input" min="${hariIni}">
+            <input id="swTgl" type="date" class="swal2-input" min="${tanggalWib(0)}">
             <label class="small mb-1 mt-2">Jam</label>
             <input id="swJam" type="time" class="swal2-input" value="08:00">
             <p class="small text-muted mt-2">Jadwal ini akan tersimpan sebagai teks pada data calon.</p>`,
@@ -882,7 +1133,7 @@ ${htmlSurat()}
         if (!tingkatList.length) return peringatan("Belum ada rombel di tahun ajaran berjalan.");
 
         const opsi = tingkatList.map(i => `<option value="${i}">${esc(namaTingkat(i))}</option>`).join("");
-        const besok3 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+        const besok3 = tanggalWib(3);
         const r = await Swal.fire({
           title: "Terima " + s.nama_lengkap + "?",
           html: `
