@@ -67,6 +67,23 @@
   .id-ttd { width: 70mm; text-align: center; }
 
   /* ===== Cetak: hanya halaman rapor yang keluar, mulai dari pojok kiri atas ===== */
+  .watermark {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 110mm;
+  transform: translate(-50%, -50%);
+  opacity: 0.15;
+  z-index: 0;
+  pointer-events: none;
+}
+body > :not(.watermark) {
+  position: relative;
+  z-index: 1;
+}
+body, .page, .lembar {
+  background: transparent !important;
+}
   @media print {
     @page { size: A4; margin: 0; }
     html, body { width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
@@ -83,21 +100,6 @@
     .page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
-  @media print {
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: transparent; }
-  body::before {
-    content: "";
-    position: fixed;
-    top: 50%; left: 50%;
-    width: 120mm; height: 120mm;
-    transform: translate(-50%, -50%);
-    background: url("logo.png") center / contain no-repeat;
-    opacity: 0.08;
-    z-index: -1;
-    pointer-events: none;
-  }
-  .page, .lembar { background: transparent !important; }
-}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -556,6 +558,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
 <div id="cetak">${area.innerHTML}</div>
 </body>
 </html>`);
+        w.document.body.insertAdjacentHTML("afterbegin", '<img class="watermark" src="logo.png" alt="">');
         w.document.close();
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
