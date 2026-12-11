@@ -34,6 +34,9 @@
   const sb = KUTTAB.sb;
   const SB_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
 
+  // false = tombol kirim form wali lewat WhatsApp disembunyikan
+  const TAMPILKAN_KIRIM_WALI = false;
+
   const TINGKAT = [
     ["0", "Kuttab Awal 1"], ["1", "Kuttab Awal 2"], ["2", "Kuttab Awal 3"],
     ["3", "Kuttab Qonuni 1"], ["4", "Kuttab Qonuni 2"], ["5", "Kuttab Qonuni 3"], ["6", "Kuttab Qonuni 4"]
@@ -97,69 +100,19 @@
     ["jenis_pendaftaran", "Jenis pendaftaran", "select", [["Siswa Baru", "Siswa Baru"], ["Pindahan", "Pindahan"]]]
   ];
 
-  // Susunan formulir wali. Harus sama dengan WALI_BAGIAN di wali.html.
-  const WALI_BAGIAN = [
-    ["PENANGANAN ANAK", [
-      ["bantuan_belajar", "Pernah mendapat bantuan pembelajaran dan/atau mengikuti tes Psikolog/Pedagog?", "yt"],
-      ["bantuan_belajar_ket", "Jika Ya, sebutkan dan sertakan hasilnya", "area"],
-      ["berkebutuhan_khusus", "Pernah berkebutuhan khusus?", "yt"],
-      ["berkebutuhan_khusus_ket", "Jika Ya, sebutkan dan sertakan hasilnya", "area"]
-    ]],
-    ["MAKAN DAN MINUM", [
-      ["makan_rumah", "Apakah anak terbiasa makan di rumah?", "yt"],
-      ["makan_rumah_ket", "Jika Tidak, di mana?", "txt"],
-      ["fast_food", "Apakah anak terbiasa makan makanan fast food?", "yt"],
-      ["makanan_favorit", "Makanan favorit anak", "txt"],
-      ["makanan_tidak_disuka", "Makanan yang tidak disukai anak", "txt"],
-      ["alergi", "Alergi terhadap makanan, minuman, atau obat tertentu", "txt"]
-    ]],
-    ["TIDUR", [
-      ["kamar_sendiri", "Apakah anak tidur di kamar sendiri?", "yt"],
-      ["tidur_dengan", "Dengan siapa anak tidur?", "txt"],
-      ["jam_tidur", "Jam tidur malam anak", "txt"],
-      ["jam_bangun", "Jam bangun pagi anak", "txt"],
-      ["tidur_lain", "Hal-hal lain yang perlu disampaikan berkaitan dengan kebiasaan tidur anak", "area"]
-    ]],
-    ["LINGKUNGAN RUMAH", [
-      ["fasilitas_hobi", "Adakah fasilitas khusus untuk menyalurkan hobi anak?", "yt"],
-      ["fasilitas_hobi_ket", "Jika Ya, sebutkan", "txt"],
-      ["uang_jajan", "Apakah anak mempunyai uang jajan sendiri?", "yt"],
-      ["uang_jajan_ket", "Jika Ya, jumlah, periode pemberian, dan biasanya digunakan untuk apa", "area"],
-      ["gadget", "Anak mendapatkan fasilitas di rumah: HP/Gadget", "yt"],
-      ["laptop", "Anak mendapatkan fasilitas di rumah: Laptop", "yt"],
-      ["internet", "Anak mendapatkan fasilitas di rumah: Internet", "yt"],
-      ["fasilitas_tempat_lain", "Jika tidak, apakah anak mendapatkannya di tempat lain? Sebutkan tempatnya", "txt"],
-      ["tanggung_jawab", "Adakah tanggung jawab rutin yang ditugaskan ke anak?", "yt"],
-      ["tanggung_jawab_ket", "Jika Ya, sebutkan", "area"],
-      ["orang_lain_di_rumah", "Adakah orang lain selain orang tua dan anak di rumah?", "yt"],
-      ["orang_lain_ket", "Bila Ya, sebutkan", "txt"],
-      ["kerabat_dekat", "Selain Ayah/Bunda, siapakah orang yang memiliki hubungan dekat dengan anak?", "txt"],
-      ["kegiatan_rumah", "Apa kegiatan yang paling sering dilakukan di rumah?", "area"]
-    ]],
-    ["AKTIVITAS SELAIN SEKOLAH", [
-      ["kegiatan_utama", "Apa kegiatan utama anak di luar kegiatan sekolah?", "txt"],
-      ["les", "Apakah anak mempunyai les atau pelajaran tambahan?", "txt"],
-      ["aktivitas_rumah_dengan", "Dengan siapa anak biasa melakukan aktivitas di rumah?", "txt"],
-      ["teman_sebaya", "Apakah anak sering bermain dengan teman sebaya?", "yt"],
-      ["jam_luar_rumah", "Berapa jam dalam sehari waktu yang digunakan untuk beraktivitas di luar rumah?", "txt"]
-    ]],
-    ["PEMBELAJARAN", [
-      ["sekolah_dicari", "Sekolah seperti apa yang Ayah/Bunda cari untuk anak?", "area"],
-      ["disiplin", "Mohon gambarkan metode disiplin yang Ayah/Bunda terapkan pada anak", "area"],
-      ["aturan_tv", "Mohon jelaskan aturan menonton televisi yang Ayah/Bunda terapkan", "area"],
-      ["aturan_internet", "Mohon jelaskan aturan penggunaan internet yang Ayah/Bunda terapkan", "area"],
-      ["media_komunikasi", "Sebutkan media komunikasi yang sering digunakan dengan anak", "area"],
-      ["masalah_belajar", "Apakah Ayah/Bunda merasa anak mempunyai masalah ketika belajar? Tolong jelaskan", "area"]
-    ]],
-    ["GAMBARAN TENTANG ANAK", [
-      ["hafalan_quran", "Hafalan Al-Qur'an berapa juz", "txt"],
-      ["hafalan_hadits", "Hafalan hadits berapa hadits", "txt"],
-      ["tilawah", "Kelancaran tilawah Al-Qur'an", "kur"],
-      ["berhitung", "Kemampuan berhitung", "kur"],
-      ["membaca", "Kemampuan membaca", "kur"],
-      ["menulis", "Kemampuan menulis", "kur"]
-    ]]
-  ];
+  // Susunan formulir wali. Dimuat dari tabel form_wali_pertanyaan (sumber yang sama dengan pendaftaran dan wali.html).
+  let WALI_BAGIAN = [];
+  async function muatWaliBagian() {
+    const { data, error } = await sb.from("form_wali_pertanyaan")
+      .select("bagian, kunci, pertanyaan, jenis").eq("aktif", true).order("urutan");
+    if (error) throw error;
+    const kelompok = {};
+    (data || []).forEach(q => {
+      (kelompok[q.bagian] ||= []).push([q.kunci, q.pertanyaan, q.jenis]);
+    });
+    WALI_BAGIAN = Object.entries(kelompok);
+    return WALI_BAGIAN;
+  }
 
   const namaTingkat = k => (TINGKAT.find(x => x[0] === String(k)) || [])[1] || "-";
   const titleCase = v => v.trim().toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
@@ -260,13 +213,7 @@
 
   // ===== CETAK: PROFIL DAN SURAT PERNYATAAN ORANG TUA =====
   const CSS_CETAK = `
-      // Tambahan khusus cetak formulir wali: margin halaman dan jarak judul
-  const CSS_WALI_TAMBAHAN = `
-    @page { size: A4; margin: 14mm 0 12mm; }
-    @page :first { margin-top: 0; }
-    .judul { margin: 3mm 0 4mm; }
-  `;
-    @page { size: A4; margin: 15mm 0 10mm 0; }
+    @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
     .page { width: 210mm; height: 296mm; box-sizing: border-box; overflow: hidden; break-after: page; page-break-after: always; }
     .page:last-child { break-after: auto; page-break-after: auto; }
@@ -301,6 +248,13 @@
     .dua-ttd { display: flex; justify-content: space-between; margin-top: 10mm; font-size: 12px; text-align: center; }
     .dua-ttd > div { width: 75mm; }
     .ttd-kotak { height: 24mm; }
+  `;
+
+  // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
+  const CSS_WALI_TAMBAHAN = `
+    @page { size: A4; margin: 14mm 0 12mm; }
+    @page :first { margin-top: 0; }
+    .judul { margin: 3mm 0 4mm; }
   `;
 
   // Lebar kolom dikunci agar titik dua sejajar di semua segmen
@@ -799,7 +753,8 @@
 <meta charset="UTF-8">
 <title>Profil - ${esc(s.nama_lengkap)}</title>
 <base href="${location.href}">
-<style>${CSS_CETAK}${CSS_WALI_TAMBAHAN}</style></head>
+<style>${CSS_CETAK}</style>
+</head>
 <body>
 ${htmlProfil(s)}
 ${htmlSurat(t)}
@@ -809,7 +764,7 @@ ${htmlSurat(t)}
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
-      // ===== FORM WALI: kirim, status, dan cetak =====
+      // ===== FORM WALI: status, cetak, dan kirim (kirim disembunyikan jika TAMPILKAN_KIRIM_WALI = false) =====
       function aksiWali(s) {
         const st = s.form_wali_status || "Belum";
         const badge = st === "Sudah diisi"
@@ -821,7 +776,7 @@ ${htmlSurat(t)}
         if (st === "Sudah diisi") {
           tombol.push(`<button class="btn btn-sm btn-outline-dark" data-cetakwali="${s.id}"><i class="fas fa-print"></i> Cetak form wali</button>`);
         }
-        if (admin) {
+        if (admin && TAMPILKAN_KIRIM_WALI) {
           tombol.push(`<button class="btn btn-sm btn-outline-success ${tombol.length ? "mt-1" : ""}" data-kirimwali="${s.id}">
             <i class="fab fa-whatsapp"></i> ${st === "Belum" ? "Kirim" : "Kirim ulang"} form wali</button>`);
         }
@@ -879,6 +834,12 @@ ${htmlSurat(t)}
         if (error) return gagal(error);
         if (!s || s.form_wali_status !== "Sudah diisi") return peringatan("Formulir wali belum diisi.");
 
+        try {
+          await muatWaliBagian();
+        } catch (e) {
+          return gagal(e);
+        }
+
         const t = await pilihTanggalCetak("Tanggal formulir wali");
         if (!t) return;
 
@@ -892,7 +853,7 @@ ${htmlSurat(t)}
 <meta charset="UTF-8">
 <title>Form Wali - ${esc(s.nama_lengkap)}</title>
 <base href="${location.href}">
-<style>${CSS_CETAK}</style>
+<style>${CSS_CETAK}${CSS_WALI_TAMBAHAN}</style>
 </head>
 <body>
 ${htmlFormWali(s, t)}
