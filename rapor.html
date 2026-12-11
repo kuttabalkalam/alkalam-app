@@ -77,12 +77,22 @@
   z-index: 0;
   pointer-events: none;
 }
-body > :not(.watermark) {
+body > :not(.watermark) 
+  {
   position: relative;
   z-index: 1;
 }
 body, .page, .lembar {
   background: transparent !important;
+}
+  @media print {
+  html, body, .page, .lembar, .content-wrapper, .card, .card-body, .content, .container-fluid {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .watermark {
+    opacity: 0.2;
+  }
 }
   @media print {
     @page { size: A4; margin: 0; }
