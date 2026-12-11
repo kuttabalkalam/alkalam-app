@@ -83,6 +83,21 @@
     .page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
+  @media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: transparent; }
+  body::before {
+    content: "";
+    position: fixed;
+    top: 50%; left: 50%;
+    width: 120mm; height: 120mm;
+    transform: translate(-50%, -50%);
+    background: url("logo.png") center / contain no-repeat;
+    opacity: 0.08;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .page, .lembar { background: transparent !important; }
+}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
