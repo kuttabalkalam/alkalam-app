@@ -250,11 +250,15 @@
     .ttd-kotak { height: 24mm; }
   `;
 
-  // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
+   // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
   const CSS_WALI_TAMBAHAN = `
     @page { size: A4; margin: 14mm 0 12mm; }
     @page :first { margin-top: 0; }
     .judul { margin: 3mm 0 4mm; }
+    .blok-tetap .perj-sub { margin: 5mm 0 2mm; }
+    .blok-tetap .ttd-wrap { margin-top: 4mm; }
+    .blok-tetap .dua-ttd { margin-top: 6mm; }
+    .blok-tetap .ttd-kotak { height: 18mm; }
   `;
 
   // Lebar kolom dikunci agar titik dua sejajar di semua segmen
