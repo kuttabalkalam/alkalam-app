@@ -20,7 +20,7 @@
   .btn-kuning { background: var(--kuning); color: var(--hitam); border: none; font-weight: 600; }
   .btn-kuning:hover { background: #e0b53a; color: var(--hitam); }
   .btn-kuning:disabled { opacity: .5; }
-  .bagian { font-weight: 700; color: var(--hitam); border-bottom: 1px solid #ddd; margin: 14px 0 10px; padding-bottom: 4px; }
+  .bagian { font-weight: 700; border-bottom: 1px solid #ddd; margin: 14px 0 10px; padding-bottom: 4px; }
   .honeypot { position: absolute; left: -9999px; }
 </style>
 </head>
@@ -33,6 +33,14 @@
 </div>
 
 <div class="wrap">
+  <div id="tutup" class="card d-none">
+    <div class="card-body text-center">
+      <i class="fas fa-door-closed tutup-ikon mb-3" style="font-size:40px;color:#6c757d"></i>
+      <h4 class="font-weight-bold mb-2">Formulir lamaran belum dibuka</h4>
+      <p class="text-muted mb-0" id="pesanTutup"></p>
+    </div>
+  </div>
+
   <div id="sukses" class="card d-none">
     <div class="card-body text-center">
       <h4 class="font-weight-bold mb-2">Alhamdulillah, lamaran ananda telah kami terima</h4>
@@ -41,146 +49,211 @@
         <b id="kodeSukses" style="font-size:18px;user-select:all"></b>
       </p>
       <p class="text-muted small mb-0">
-        Simpan kode ini. Informasi jadwal interview akan disampaikan melalui WhatsApp dan email.
+        Simpan kode ini. Informasi jadwal interview akan disampaikan melalui WhatsApp.
       </p>
     </div>
   </div>
 
-  <form id="formRekrut" class="card" novalidate>
+  <form id="formRekrut" class="card d-none" novalidate>
     <div class="card-header">Formulir Lamaran</div>
     <div class="card-body">
       <div class="honeypot"><input id="website" tabindex="-1" autocomplete="off"></div>
 
-      <div class="bagian">Identitas</div>
-      <div class="form-row">
-        <div class="col-md-6 form-group"><label class="small mb-1">Nama lengkap (sesuai KTP) *</label>
-          <input id="nama_lengkap" class="form-control" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">NIK *</label>
-          <input id="nik" class="form-control" maxlength="16" inputmode="numeric" placeholder="16 digit" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Jenis kelamin *</label>
-          <select id="jenis_kelamin" class="form-control" required>
-            <option value="">-- pilih --</option>
-            <option value="L">Laki-laki</option>
-            <option value="P">Perempuan</option>
-          </select></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Tempat lahir *</label>
-          <input id="tempat_lahir" class="form-control" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Tanggal lahir *</label>
-          <input id="tanggal_lahir" type="date" class="form-control" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Agama *</label>
-          <input id="agama" class="form-control" value="Islam" required></div>
-        <div class="col-md-12 form-group"><label class="small mb-1">Nama ibu kandung *</label>
-          <input id="nama_ibu_kandung" class="form-control" required></div>
+      <div class="form-group">
+        <label class="small mb-1 font-weight-bold">Posisi yang dilamar *</label>
+        <select id="posisi" class="form-control"></select>
       </div>
 
-      <div class="bagian">Alamat sesuai KK</div>
-      <div class="form-group"><label class="small mb-1">Alamat (nama jalan / perumahan / kampung) *</label>
-        <input id="alamat_jalan_kk" class="form-control" required></div>
-      <div class="form-row">
-        <div class="col-4 form-group"><label class="small mb-1">RT *</label>
-          <input id="rt_kk" class="form-control" maxlength="3" inputmode="numeric" required></div>
-        <div class="col-4 form-group"><label class="small mb-1">RW *</label>
-          <input id="rw_kk" class="form-control" maxlength="3" inputmode="numeric" required></div>
-        <div class="col-4 form-group"><label class="small mb-1">Kode pos *</label>
-          <input id="kode_pos_kk" class="form-control" maxlength="5" inputmode="numeric" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Desa / Kelurahan *</label>
-          <input id="desa_kelurahan_kk" class="form-control" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Kecamatan *</label>
-          <input id="kecamatan_kk" class="form-control" required></div>
-      </div>
-
-      <div class="bagian">Alamat domisili</div>
-      <div class="form-group"><label class="small mb-1">Alamat domisili saat ini *</label>
-        <textarea id="alamat_domisili" rows="2" class="form-control" required></textarea>
-        <small class="text-muted">Isi sama dengan alamat KK jika tidak berbeda.</small></div>
-
-      <div class="bagian">Kontak</div>
-      <div class="form-row">
-        <div class="col-md-6 form-group"><label class="small mb-1">Email aktif *</label>
-          <input id="email" type="email" class="form-control" required></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Nomor HP (WhatsApp) *</label>
-          <input id="nomor_hp" type="tel" class="form-control" placeholder="Contoh: 081234567890" required></div>
-      </div>
-
-      <div class="bagian">Pendidikan</div>
-      <div class="form-row">
-        <div class="col-md-6 form-group"><label class="small mb-1">Jenjang pendidikan terakhir *</label>
-          <select id="jenjang_pendidikan" class="form-control" required>
-            <option value="">-- pilih --</option>
-            <option>SMA/SMK/MA</option>
-            <option>D3</option>
-            <option>S1</option>
-            <option>S2</option>
-            <option>S3</option>
-          </select></div>
-        <div class="col-md-6 form-group"><label class="small mb-1">Program studi *</label>
-          <input id="program_studi" class="form-control" required></div>
-      </div>
-
-      <div class="bagian">Lamaran</div>
-      <div class="form-group"><label class="small mb-1">Posisi yang dilamar</label>
-        <input id="posisi" class="form-control" placeholder="Contoh: Guru Tahfidz"></div>
-      <div class="form-group"><label class="small mb-1">Pengalaman mengajar atau kerja (opsional)</label>
-        <textarea id="pengalaman" rows="3" class="form-control"></textarea></div>
+      <div id="bagianUmum"></div>
+      <div id="bagianKhusus"></div>
 
       <button type="submit" class="btn btn-kuning btn-block mt-3" id="btnKirim">
         <i class="fas fa-paper-plane"></i> Kirim Lamaran
       </button>
+      <div id="progres" class="small text-muted mt-2"></div>
       <div id="pesan" class="mt-2 text-danger font-weight-bold"></div>
     </div>
   </form>
 </div>
 
 <script>
-  const SUPABASE_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_Oq_to1zgHLnachvWYLV_yA_DoOTGI3s";
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  const SB_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
+  const SB_KEY = "sb_publishable_Oq_to1zgHLnachvWYLV_yA_DoOTGI3s";
+  const sb = supabase.createClient(SB_URL, SB_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
 
+  const PESAN_TUTUP_DEFAULT = "Saat ini pendaftaran belum dibuka. Silakan hubungi admin Kuttab Al-Kalam dan pantau media sosial kami untuk informasi lebih lanjut.";
+  const MAKS_BERKAS = 50 * 1024 * 1024;
+  const ACCEPT = { foto: "image/*", dokumen: ".pdf,.doc,.docx", video: "video/*", suara: "audio/*" };
+  const NAMA_BERKAS = { foto: "Foto", dokumen: "Dokumen (PDF/Word)", video: "Video", suara: "Suara / rekaman" };
+
   const $ = id => document.getElementById(id);
-  const val = id => $(id).value.trim();
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pesan = t => { $("pesan").textContent = t; };
+  const progres = t => { $("progres").textContent = t; };
   const titleCase = s => (s || "").trim().toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
 
-  $("formRekrut").addEventListener("submit", async e => {
+  let posisiList = [], pertanyaan = [];
+
+  function tampilTutup(teks) {
+    $("pesanTutup").textContent = teks;
+    $("tutup").classList.remove("d-none");
+  }
+
+  // Satu kolom isian sesuai jenis pertanyaan
+  function inputQ(q) {
+    const id = "q_" + q.id;
+    const wajib = q.wajib ? " required" : "";
+    const label = `<label class="small mb-1">${esc(q.pertanyaan)}${q.wajib ? " *" : ""}</label>`;
+    let input = "";
+    let hint = "";
+
+    switch (q.jenis) {
+      case "singkat": {
+        const tipe = q.kolom_pegawai === "email" ? "email" : q.kolom_pegawai === "nomor_hp" ? "tel" : "text";
+        input = `<input id="${id}" type="${tipe}" class="form-control"${wajib}>`;
+        break;
+      }
+      case "tanggal":
+        input = `<input id="${id}" type="date" class="form-control">`;
+        break;
+      case "panjang":
+        input = `<textarea id="${id}" rows="3" class="form-control"></textarea>`;
+        break;
+      case "pilihan":
+        input = (q.opsi || []).map((o, i) => `
+          <div class="custom-control custom-radio">
+            <input class="custom-control-input" type="radio" name="${id}" id="${id}_${i}" value="${esc(o)}">
+            <label class="custom-control-label" for="${id}_${i}">${esc(o)}</label>
+          </div>`).join("");
+        break;
+      case "checklist":
+        input = (q.opsi || []).map((o, i) => `
+          <div class="custom-control custom-checkbox">
+            <input class="custom-control-input" type="checkbox" name="${id}" id="${id}_${i}" value="${esc(o)}">
+            <label class="custom-control-label" for="${id}_${i}">${esc(o)}</label>
+          </div>`).join("");
+        break;
+      case "upload": {
+        const accept = (q.upload_jenis || []).map(k => ACCEPT[k]).filter(Boolean).join(",");
+        const jenis = (q.upload_jenis || []).map(k => NAMA_BERKAS[k]).filter(Boolean).join(", ");
+        input = `<input id="${id}" type="file" class="form-control-file" accept="${esc(accept)}">`;
+        hint = `<small class="text-muted d-block mt-1">Jenis berkas: ${esc(jenis)}. Maksimal 50 MB.</small>`;
+        break;
+      }
+    }
+    return `<div class="form-group">${label}${input}${hint}</div>`;
+  }
+
+  // Nilai sebuah isian: teks, daftar pilihan, atau berkas
+  function bacaQ(q) {
+    if (q.jenis === "pilihan") {
+      const c = document.querySelector(`input[name="q_${q.id}"]:checked`);
+      return c ? c.value : "";
+    }
+    if (q.jenis === "checklist") {
+      return [...document.querySelectorAll(`input[name="q_${q.id}"]:checked`)].map(x => x.value);
+    }
+    if (q.jenis === "upload") return $("q_" + q.id).files[0] || null;
+    return $("q_" + q.id).value.trim();
+  }
+
+  // Nilai teks dari pertanyaan yang diisikan ke kolom data pegawai (email, nama, dan sebagainya)
+  function nilaiKolom(daftar, kolom) {
+    const q = daftar.find(x => x.kolom_pegawai === kolom);
+    if (!q) return "";
+    const v = bacaQ(q);
+    return typeof v === "string" ? v : "";
+  }
+
+  function renderKhusus(posisiId) {
+    const nama = posisiList.find(p => p.id === posisiId)?.nama || "";
+    const khusus = pertanyaan.filter(q => q.posisi_id === posisiId);
+    $("bagianKhusus").innerHTML = posisiId
+      ? `<div class="bagian">Pertanyaan untuk posisi ${esc(nama)}</div>` + khusus.map(inputQ).join("")
+      : "";
+  }
+
+  async function init() {
+    const { data: st, error: eSt } = await sb.rpc("rekrutmen_status_publik");
+    if (eSt) return tampilTutup("Formulir belum bisa dibuka saat ini. Silakan coba lagi nanti.");
+    if (!st || !st.buka) return tampilTutup((st && st.pesan) || PESAN_TUTUP_DEFAULT);
+
+    const [ps, pq] = await Promise.all([
+      sb.from("rekrutmen_posisi").select("id, nama").eq("aktif", true).order("urutan"),
+      sb.from("rekrutmen_pertanyaan").select("*").eq("aktif", true).order("urutan")
+    ]);
+    if (ps.error || pq.error) return tampilTutup("Formulir gagal dimuat. Silakan muat ulang halaman.");
+
+    posisiList = ps.data || [];
+    pertanyaan = pq.data || [];
+    if (!posisiList.length) return tampilTutup(PESAN_TUTUP_DEFAULT);
+
+    const umum = pertanyaan.filter(q => q.posisi_id == null);
+    $("bagianUmum").innerHTML = `<div class="bagian">Data umum</div>` + umum.map(inputQ).join("");
+
+    $("posisi").innerHTML = `<option value="">-- pilih posisi --</option>` +
+      posisiList.map(p => `<option value="${p.id}">${esc(p.nama)}</option>`).join("");
+    $("posisi").onchange = () => renderKhusus(Number($("posisi").value));
+
+    $("formRekrut").classList.remove("d-none");
+    $("formRekrut").addEventListener("submit", kirim);
+  }
+
+  async function kirim(e) {
     e.preventDefault();
     if ($("website").value) return;
     pesan("");
+    progres("");
 
-    if (!$("formRekrut").checkValidity()) { $("formRekrut").reportValidity(); return; }
+    const posisiId = Number($("posisi").value);
+    if (!posisiId) return pesan("Pilih posisi yang dilamar.");
 
-    const nik = val("nik").replace(/\s/g, "");
-    if (!/^\d{16}$/.test(nik)) return pesan("NIK harus 16 digit angka.");
+    const daftar = pertanyaan.filter(q => q.posisi_id == null || q.posisi_id === posisiId);
 
-    const hp = val("nomor_hp").replace(/\D/g, "");
+    // Cek awal di browser sebelum berkas diunggah
+    for (const q of daftar) {
+      const v = bacaQ(q);
+      const kosong = v == null || v === "" || (Array.isArray(v) && !v.length);
+      if (q.wajib && kosong) return pesan("Isian wajib belum lengkap: " + q.pertanyaan);
+      if (v instanceof File && v.size > MAKS_BERKAS) return pesan("Berkas \"" + q.pertanyaan + "\" lebih dari 50 MB.");
+    }
+
+    const email = nilaiKolom(daftar, "email").toLowerCase();
+    const hp = nilaiKolom(daftar, "nomor_hp").replace(/\D/g, "");
     if (!/^(0|62)\d{8,13}$/.test(hp)) return pesan("Nomor HP tidak valid. Contoh: 081234567890");
 
     const btn = $("btnKirim");
     btn.disabled = true;
     try {
+      const jawaban = {};
+      for (const q of daftar) {
+        const v = bacaQ(q);
+        if (q.jenis === "upload") {
+          if (!(v instanceof File) || !v.size) continue;
+          progres("Mengunggah " + q.pertanyaan + "...");
+          const path = "lamaran/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" +
+            v.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const { error } = await sb.storage.from("rekrutmen-berkas").upload(path, v, {
+            contentType: v.type || "application/octet-stream",
+            upsert: false
+          });
+          if (error) throw new Error("Gagal mengunggah " + q.pertanyaan + ": " + error.message);
+          jawaban[q.id] = path;
+        } else if (!(v == null || v === "" || (Array.isArray(v) && !v.length))) {
+          jawaban[q.id] = v;
+        }
+      }
+
+      progres("Mengirim lamaran...");
       const { data: kode, error } = await sb.rpc("rekrutmen_daftar", {
         p: {
-          nama_lengkap: titleCase(val("nama_lengkap")),
-          nik,
-          jenis_kelamin: $("jenis_kelamin").value,
-          tempat_lahir: val("tempat_lahir"),
-          tanggal_lahir: $("tanggal_lahir").value,
-          agama: val("agama"),
-          nama_ibu_kandung: val("nama_ibu_kandung"),
-          alamat_jalan_kk: val("alamat_jalan_kk"),
-          rt_kk: val("rt_kk"),
-          rw_kk: val("rw_kk"),
-          kode_pos_kk: val("kode_pos_kk"),
-          desa_kelurahan_kk: val("desa_kelurahan_kk"),
-          kecamatan_kk: val("kecamatan_kk"),
-          alamat_domisili: val("alamat_domisili"),
-          email: val("email"),
+          posisi_id: posisiId,
+          nama_lengkap: titleCase(nilaiKolom(daftar, "nama_lengkap")),
+          email,
           nomor_hp: hp,
-          jenjang_pendidikan: $("jenjang_pendidikan").value,
-          program_studi: val("program_studi"),
-          posisi: val("posisi"),
-          pengalaman: val("pengalaman")
+          jawaban
         }
       });
       if (error) throw new Error(error.message);
@@ -191,9 +264,12 @@
       window.scrollTo(0, 0);
     } catch (err) {
       pesan(err.message);
+      progres("");
       btn.disabled = false;
     }
-  });
+  }
+
+  init();
 </script>
 </body>
 </html>
