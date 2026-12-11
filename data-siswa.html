@@ -260,6 +260,12 @@
 
   // ===== CETAK: PROFIL DAN SURAT PERNYATAAN ORANG TUA =====
   const CSS_CETAK = `
+      // Tambahan khusus cetak formulir wali: margin halaman dan jarak judul
+  const CSS_WALI_TAMBAHAN = `
+    @page { size: A4; margin: 14mm 0 12mm; }
+    @page :first { margin-top: 0; }
+    .judul { margin: 3mm 0 4mm; }
+  `;
     @page { size: A4; margin: 15mm 0 10mm 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
     .page { width: 210mm; height: 296mm; box-sizing: border-box; overflow: hidden; break-after: page; page-break-after: always; }
@@ -793,8 +799,7 @@
 <meta charset="UTF-8">
 <title>Profil - ${esc(s.nama_lengkap)}</title>
 <base href="${location.href}">
-<style>${CSS_CETAK}</style>
-</head>
+<style>${CSS_CETAK}${CSS_WALI_TAMBAHAN}</style></head>
 <body>
 ${htmlProfil(s)}
 ${htmlSurat(t)}
