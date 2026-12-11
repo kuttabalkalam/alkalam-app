@@ -262,8 +262,8 @@
   const CSS_CETAK = `
     @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
-    .page { width: 210mm; min-height: 297mm; box-sizing: border-box; page-break-after: always; }
-    .page:last-child { page-break-after: auto; }
+    .page { width: 210mm; height: 296mm; box-sizing: border-box; overflow: hidden; break-after: page; page-break-after: always; }
+    .page:last-child { break-after: auto; page-break-after: auto; }
     .kop { display: block; width: 100%; margin: 0; }
     .isi { padding: 0 12mm 10mm; font-size: 11px; line-height: 1.4; }
     .judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; }
@@ -288,6 +288,9 @@
     .tgl-isi { flex: 1; border-bottom: 1px dotted #111; height: 5mm; margin-left: 2mm; }
     .meterai { height: 24mm; display: flex; align-items: center; justify-content: center; font-size: 11px; }
     .ttd-nama { text-align: center; margin-top: 14mm; }
+    .dua-ttd { display: flex; justify-content: space-between; margin-top: 10mm; font-size: 12px; text-align: center; }
+    .dua-ttd > div { width: 75mm; }
+    .ttd-kotak { height: 24mm; }
   `;
 
   // Lebar kolom dikunci agar titik dua sejajar di semua segmen
@@ -461,7 +464,7 @@
   }
 
   // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
-  function htmlFormWali(s, t) {
+    function htmlFormWali(s, t) {
     const f = s.form_wali || {};
     const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
     const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
@@ -476,9 +479,6 @@
         </table>
       </div>`).join("");
 
-    const pengisi = f.pengisi || "";
-    const label = pengisi === "Ibu" ? "Ibu/Wali" : "Ayah/Wali";
-
     return `<section class="page">
       <img class="kop" src="kop.png" alt="">
       <div class="isi">
@@ -491,12 +491,10 @@
         </div>
         ${bagian}
         <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
-        <div class="ttd-wrap">
-          <div class="ttd">
-            ${barisTanggal(t)}
-            <div class="ttd-nama" style="margin-top:20mm">( ${teksKosong(f.nama_penanda) || "........................................"} )</div>
-            <div style="text-align:center">${label}</div>
-          </div>
+        <div class="ttd-wrap"><div class="ttd">${barisTanggal(t)}</div></div>
+        <div class="dua-ttd">
+          <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali (*coret salah satu)</div>
+          <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali (*coret salah satu)</div>
         </div>
       </div>
     </section>`;
