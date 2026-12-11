@@ -264,6 +264,9 @@
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
     .page { width: 210mm; height: 296mm; box-sizing: border-box; overflow: hidden; break-after: page; page-break-after: always; }
     .page:last-child { break-after: auto; page-break-after: auto; }
+    .page.panjang { height: auto; overflow: visible; }
+    .panjang .seg, .panjang tr { break-inside: avoid; page-break-inside: avoid; }
+    .blok-tetap { break-inside: avoid; page-break-inside: avoid; }
     .kop { display: block; width: 100%; margin: 0; }
     .isi { padding: 0 12mm 10mm; font-size: 11px; line-height: 1.4; }
     .judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; }
@@ -464,7 +467,7 @@
   }
 
   // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
-    function htmlFormWali(s, t) {
+  function htmlFormWali(s, t) {
     const f = s.form_wali || {};
     const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
     const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
@@ -479,7 +482,7 @@
         </table>
       </div>`).join("");
 
-    return `<section class="page">
+    return `<section class="page panjang">
       <img class="kop" src="kop.png" alt="">
       <div class="isi">
         <h3 class="judul">PROFIL CALON SANTRI</h3>
@@ -490,11 +493,13 @@
           </table>
         </div>
         ${bagian}
-        <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
-        <div class="ttd-wrap"><div class="ttd">${barisTanggal(t)}</div></div>
-        <div class="dua-ttd">
-          <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali (*coret salah satu)</div>
-          <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali (*coret salah satu)</div>
+        <div class="blok-tetap">
+          <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
+          <div class="ttd-wrap"><div class="ttd">${barisTanggal(t)}</div></div>
+          <div class="dua-ttd">
+            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali (*coret salah satu)</div>
+            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali (*coret salah satu)</div>
+          </div>
         </div>
       </div>
     </section>`;
