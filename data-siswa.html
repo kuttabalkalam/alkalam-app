@@ -432,7 +432,7 @@
   }
 
   // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
-  function htmlFormWali(s, t) {
+    function htmlFormWali(s, t) {
     const f = s.form_wali || {};
     const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
     const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
@@ -460,10 +460,13 @@
         ${bagian}
         <div class="blok-tetap">
           <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
-          <div class="ttd-wrap"><div class="ttd">${barisTanggal(t)}</div></div>
           <div class="dua-ttd">
-            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali (*coret salah satu)</div>
-            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali (*coret salah satu)</div>
+            <div></div>
+            <div>${barisTanggal(t)}</div>
+          </div>
+          <div class="dua-ttd" style="margin-top:4mm">
+            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali</div>
+            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali</div>
           </div>
         </div>
       </div>
