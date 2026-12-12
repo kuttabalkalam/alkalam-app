@@ -250,7 +250,7 @@
     .ttd-kotak { height: 24mm; }
   `;
 
-   // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
+  // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
   const CSS_WALI_TAMBAHAN = `
     @page { size: A4; margin: 14mm 0 12mm; }
     @page :first { margin-top: 0; }
@@ -432,7 +432,7 @@
   }
 
   // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
-    function htmlFormWali(s, t) {
+  function htmlFormWali(s, t) {
     const f = s.form_wali || {};
     const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
     const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
