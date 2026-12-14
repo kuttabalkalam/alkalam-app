@@ -100,7 +100,7 @@
     ["jenis_pendaftaran", "Jenis pendaftaran", "select", [["Siswa Baru", "Siswa Baru"], ["Pindahan", "Pindahan"]]]
   ];
 
-  // Susunan formulir wali. Dimuat dari tabel form_wali_pertanyaan (sumber yang sama dengan pendaftaran dan wali.html).
+  // Susunan formulir wali. Dimuat dari tabel form_wali_pertanyaan (sumber yang sama dengan pendaftaran).
   const BAGIAN_SURAT = "SURAT PERNYATAAN";
   let WALI_BAGIAN = [];
   async function muatWaliBagian() {
@@ -448,7 +448,9 @@
       }
 
       const taId = sem.tahun_ajaran_id, taKode = sem.tahun_ajaran.kode;
-      const admin = me.peran === "admin", staf = me.peran === "staf";
+      // Admin dan kepala memiliki hak yang sama di halaman ini
+      const admin = me.peran === "admin" || me.peran === "kepala";
+      const staf = me.peran === "staf";
       const bisaTulis = admin || staf;
 
       const [rr, pmr] = await Promise.all([
@@ -460,7 +462,7 @@
       const rombelAll = rr.data || [];
       const waliSet = new Set(rombelAll.filter(x => x.wali_kelas_id === me.id).map(x => x.id));
       const rombelSaya = new Set([...waliSet, ...(pmr.data || []).map(x => x.rombel_id)]);
-      const rombelTampil = (admin || me.peran === "kepala") ? rombelAll : rombelAll.filter(x => rombelSaya.has(x.id));
+      const rombelTampil = admin ? rombelAll : rombelAll.filter(x => rombelSaya.has(x.id));
 
       const tabs = [["daftar", "Daftar Santri"]];
       if (bisaTulis) tabs.push(["calon", "Calon Santri"], ["form", "Tambah Santri"]);
@@ -844,6 +846,37 @@
         loadCalon();
       }
 
+      // ===== UBAH JENJANG (hanya sebelum pengumuman dikirim) =====
+      async function ubahJenjang(s, batas) {
+        if (!s) return;
+
+        const tingkatList = s.tahun_ajaran_masuk === taKode
+          ? [...new Set(rombelAll.map(x => Number(x.tingkat_kode)))].sort((a, b) => a - b)
+          : Array.from({ length: batas }, (_, i) => i);
+        if (!tingkatList.length) return peringatan("Belum ada rombel di tahun ajaran berjalan.");
+
+        const opsi = tingkatList.map(i =>
+          `<option value="${i}" ${i === Number(s.tingkat_masuk) ? "selected" : ""}>${esc(namaTingkat(i))}</option>`).join("");
+        const r = await Swal.fire({
+          title: "Ubah jenjang " + s.nama_lengkap,
+          html: `
+            <label class="small mb-1">Jenjang</label>
+            <select id="swJenjangUbah" class="swal2-select">${opsi}</select>
+            <p class="small text-muted mt-2">Jenjang baru berlaku saat calon diaktifkan ke kelas. Hanya bisa diubah sebelum pengumuman dikirim.</p>`,
+          showCancelButton: true,
+          confirmButtonText: "Simpan",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: () => Number(document.getElementById("swJenjangUbah").value)
+        });
+        if (!r.isConfirmed) return;
+
+        const { error } = await sb.rpc("ubah_jenjang_calon", { p_santri: s.id, p_tingkat: r.value });
+        if (error) return peringatan(error.message);
+        toast("Jenjang diperbarui.");
+        loadCalon();
+      }
+
       // ===== CALON SANTRI =====
       async function loadCalon() {
         const [calon, peng, tp] = await Promise.all([
@@ -934,6 +967,7 @@
                 ${diterima.length ? diterima.map((s, i) => {
                   const bisa = s.tahun_ajaran_masuk === taKode;
                   const adaHp = !!hpWa(s);
+                  const bisaUbahJenjang = admin && !s.wa_diumumkan_at;
                   return `<tr>
                     ${admin ? `<td><input type="checkbox" class="cPilih" data-calon="${s.id}" data-tingkat="${s.tingkat_masuk}" data-ta="${esc(s.tahun_ajaran_masuk)}" ${bisa ? "" : "disabled"}></td>` : ""}
                     <td>${i + 1}</td>
@@ -945,6 +979,7 @@
                     <td>${aksiWali(s)}</td>
                     <td class="text-nowrap">
                       <button class="btn btn-sm btn-outline-secondary" data-detail="${s.id}"><i class="fas fa-eye"></i> Detail</button>
+                      ${bisaUbahJenjang ? `<button class="btn btn-sm btn-outline-secondary ml-1" data-jenjang="${s.id}"><i class="fas fa-level-up-alt"></i> Ubah jenjang</button>` : ""}
                       ${s.jadwal_interview ? `<button class="btn btn-sm btn-outline-dark ml-1" data-cetak="${s.id}"><i class="fas fa-print"></i> Cetak</button>` : ""}
                       ${admin && adaHp ? `
                         <button class="btn btn-sm btn-outline-success ml-1" data-wa="${s.id}" title="${s.wa_diumumkan_at ? "Kirim ulang pengumuman" : "Kirim pengumuman"}">
@@ -989,6 +1024,7 @@
           p.querySelectorAll("[data-ta]").forEach(b => b.onclick = () => ubahTa(byId[Number(b.dataset.ta)], taDaftar));
           p.querySelectorAll("[data-jadwal]").forEach(b => b.onclick = () => aturJadwal(byId[Number(b.dataset.jadwal)]));
           p.querySelectorAll("[data-terima]").forEach(b => b.onclick = () => terimaCalon(byId[Number(b.dataset.terima)], batas));
+          p.querySelectorAll("[data-jenjang]").forEach(b => b.onclick = () => ubahJenjang(byId[Number(b.dataset.jenjang)], batas));
           p.querySelectorAll("[data-wa]").forEach(b => b.onclick = () => kirimUlang(byId[Number(b.dataset.wa)]));
         }
       }
@@ -1055,7 +1091,7 @@
             <select id="swJenjang" class="swal2-select">${opsi}</select>
             <label class="small mb-1 mt-2">Batas pelunasan</label>
             <input id="swBatas" type="date" class="swal2-input" value="${besok3}">
-            <p class="small text-muted mt-2">Pengumuman akan dikirim ke WhatsApp orang tua setelah diterima.</p>`,
+            <p class="small text-muted mt-2">Pengumuman akan dikirim ke WhatsApp orang tua setelah diterima. Jenjang masih bisa diubah sebelum pengumuman dikirim.</p>`,
           showCancelButton: true,
           confirmButtonText: "Terima santri",
           cancelButtonText: "Batal",
