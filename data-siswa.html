@@ -101,6 +101,7 @@
   ];
 
   // Susunan formulir wali. Dimuat dari tabel form_wali_pertanyaan (sumber yang sama dengan pendaftaran dan wali.html).
+  const BAGIAN_SURAT = "SURAT PERNYATAAN";
   let WALI_BAGIAN = [];
   async function muatWaliBagian() {
     const { data, error } = await sb.from("form_wali_pertanyaan")
@@ -211,7 +212,7 @@
     if (error) KUTTAB.gagal(error);
   }
 
-  // ===== CETAK: PROFIL DAN SURAT PERNYATAAN ORANG TUA =====
+  // ===== CETAK: SATU DOKUMEN (profil, profil wali, surat pernyataan) =====
   const CSS_CETAK = `
     @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: Arial, sans-serif; color: #111; width: 210mm; }
@@ -232,33 +233,28 @@
     .cek { display: inline-block; margin-right: 5mm; white-space: nowrap; }
     .cb { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #111; margin-right: 1.5mm;
           text-align: center; line-height: 3mm; font-size: 9px; font-weight: bold; vertical-align: -0.5mm; }
-    .perj-q { margin: 5mm 0 2mm; font-size: 12px; line-height: 1.6; }
-    .garis { border-bottom: 1px solid #555; height: 8mm; }
-    .perj-sub { font-weight: bold; margin: 10mm 0 3mm; font-size: 12px; }
+    .perj-q { margin: 4mm 0 1mm; font-size: 12px; line-height: 1.5; font-weight: bold; }
+    .jawab { min-height: 10mm; border-bottom: 1px solid #555; padding: 1.5mm 0; font-size: 12px; line-height: 1.5;
+             white-space: pre-wrap; text-align: justify; }
+    .perj-sub { font-weight: bold; margin: 6mm 0 2mm; font-size: 12px; }
     .perj-item { display: flex; font-size: 12px; line-height: 1.6; margin-bottom: 1.5mm; }
     .perj-item .n { flex: 0 0 8mm; }
     .perj-item .t { flex: 1; text-align: justify; }
-    .ttd-wrap { margin-top: 10mm; display: flex; justify-content: flex-end; padding-right: 14mm; font-size: 12px; }
-    .ttd { width: 92mm; }
-    .baris-tgl { display: flex; align-items: flex-end; }
+    .ttd-kanan { width: 92mm; margin: 6mm 12mm 0 auto; text-align: center; font-size: 12px; }
+    .baris-tgl { display: flex; align-items: flex-end; justify-content: center; }
     .tgl-lbl { white-space: nowrap; }
     .tgl-isi { flex: 1; border-bottom: 1px dotted #111; height: 5mm; margin-left: 2mm; }
-    .meterai { height: 24mm; display: flex; align-items: center; justify-content: center; font-size: 11px; }
-    .ttd-nama { text-align: center; margin-top: 14mm; }
-    .dua-ttd { display: flex; justify-content: space-between; margin-top: 10mm; font-size: 12px; text-align: center; }
-    .dua-ttd > div { width: 75mm; }
-    .ttd-kotak { height: 24mm; }
+    .meterai { height: 24mm; display: flex; align-items: center; justify-content: flex-start; font-size: 11px; margin-top: 3mm; }
+    .ttd-kotak { height: 18mm; }
+    .ttd-nama { text-align: center; margin-top: 4mm; }
+    .ttd-label { text-align: center; margin-top: 1mm; }
   `;
 
-  // Tambahan khusus cetak formulir wali (hanya dipakai di jendela formulir wali)
+  // Tambahan halaman: margin atas untuk halaman lanjutan, kop tetap di tepi atas halaman pertama
   const CSS_WALI_TAMBAHAN = `
     @page { size: A4; margin: 14mm 0 12mm; }
     @page :first { margin-top: 0; }
     .judul { margin: 3mm 0 4mm; }
-    .blok-tetap .perj-sub { margin: 5mm 0 2mm; }
-    .blok-tetap .ttd-wrap { margin-top: 4mm; }
-    .blok-tetap .dua-ttd { margin-top: 6mm; }
-    .blok-tetap .ttd-kotak { height: 18mm; }
   `;
 
   // Lebar kolom dikunci agar titik dua sejajar di semua segmen
@@ -299,12 +295,13 @@
     return r.isConfirmed ? r.value : null;
   }
 
-  // Baris tanggal untuk surat dan formulir: diisi, atau garis kosong
+  // Baris tanggal untuk surat: diisi, atau garis kosong
   const barisTanggal = t => t && t.mode === "isi"
     ? `<div class="baris-tgl"><span class="tgl-lbl">Tangerang Selatan, ${esc(tglLengkap(t.tgl))}</span></div>`
     : `<div class="baris-tgl"><span class="tgl-lbl">Tangerang Selatan,</span><span class="tgl-isi"></span></div>`;
 
-  function htmlProfil(s) {
+  // Bagian data santri dan orang tua (tanpa kop dan tanpa judul halaman)
+  function segProfil(s) {
     const jk = s.jenis_kelamin === "L" ? "Laki-laki" : s.jenis_kelamin === "P" ? "Perempuan" : "";
     const ttl = [s.tempat_lahir, s.tanggal_lahir ? tglLengkap(s.tanggal_lahir) : ""].filter(Boolean).join(", ");
     const alamat = gabung(s.alamat,
@@ -385,24 +382,36 @@
       }
     ];
 
-    return `<section class="page">
-      <img class="kop" src="kop.png" alt="">
-      <div class="isi">
-        <h3 class="judul">PROFIL DAN SURAT PERNYATAAN ORANG TUA</h3>
-        ${bagian("DATA SANTRI", dataSantri)}
-        ${bagian("DATA ORANG TUA SANTRI", dataOrtu)}
-        ${bagian("STATUS PEKERJAAN", statusKerja)}
-        ${bagian("STATUS EKONOMI", statusEkonomi)}
-      </div>
-    </section>`;
+    return `
+      ${bagian("DATA SANTRI", dataSantri)}
+      ${bagian("DATA ORANG TUA SANTRI", dataOrtu)}
+      ${bagian("STATUS PEKERJAAN", statusKerja)}
+      ${bagian("STATUS EKONOMI", statusEkonomi)}`;
   }
 
-  function htmlSurat(t) {
-    const garis = n => Array.from({ length: n }, () => `<div class="garis"></div>`).join("");
-    const pertanyaan = [
-      "Apa yang Bapak & Ibu sudah lakukan untuk mendidik anak mempersiapkan aqil balighnya?",
-      "Kontribusi apa yang Bapak & Ibu dapat berikan untuk mendukung pengembangan Kuttab Al-Kalam?"
-    ];
+  // Bagian profil calon santri dari orang tua. Bagian surat pernyataan dicetak terpisah.
+  function segWali(s) {
+    const f = s.form_wali || {};
+    const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
+    const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
+      `<span class="cek"><span class="cb">${v === x ? "X" : ""}</span>${x}</span>`).join("");
+    const isi = (tipe, v) => tipe === "yt" ? yt(v) : tipe === "kur" ? kur(v) : teksKosong(v);
+
+    return WALI_BAGIAN
+      .filter(([judul]) => judul !== BAGIAN_SURAT)
+      .map(([judul, items]) => `
+        <div class="seg">
+          <div class="seg-judul">${esc(judul)}</div>
+          <table class="tbl">${COLS_WALI}
+            ${items.map(([k, l, tipe], i) => `<tr><td>${i + 1}.</td><td>${esc(l)}</td><td>:</td><td>${isi(tipe, f[k])}</td></tr>`).join("")}
+          </table>
+        </div>`).join("");
+  }
+
+  // Surat pernyataan: pertanyaan dengan jawaban orang tua, pernyataan, dan satu tanda tangan bermeterai
+  function blokPernyataan(s, t) {
+    const f = s.form_wali || {};
+    const surat = (WALI_BAGIAN.find(([j]) => j === BAGIAN_SURAT) || [null, []])[1];
     const pernyataan = [
       "Data yang diisi adalah benar dan dapat dipertanggungjawabkan.",
       "Bersungguh-sungguh mendidik calon santri (anak) sepenuh jiwa sesuai dengan tuntunan Rasulullah ﷺ.",
@@ -411,66 +420,21 @@
       "Apabila terjadi hal-hal yang tidak diinginkan (selama tidak membahayakan keselamatan) tidak menuntut pihak Kuttab. Dan akan diselesaikan sesuai syariat."
     ];
 
-    return `<section class="page">
-      <img class="kop" src="kop.png" alt="">
-      <div class="isi">
-        ${pertanyaan.map((t2, i) => `
-          <div class="perj-q">${i + 1}. ${esc(t2)}</div>
-          ${garis(2)}`).join("")}
-        <div class="perj-sub">Dengan bersungguh-sungguh dan penuh kesadaran kami menyatakan bahwa:</div>
-        ${pernyataan.map((t2, i) => `
-          <div class="perj-item"><div class="n">${i + 1}.</div><div class="t">${esc(t2)}</div></div>`).join("")}
-        <div class="ttd-wrap">
-          <div class="ttd">
-            ${barisTanggal(t)}
-            <div class="meterai">Meterai Rp. 10.000</div>
-            <div class="ttd-nama">( ........................................ )</div>
-          </div>
-        </div>
+    return `<div class="blok-tetap">
+      <div class="seg-judul" style="margin-top:8mm">SURAT PERNYATAAN</div>
+      ${surat.map(([k, l]) => `
+        <div class="perj-q">${esc(l)}</div>
+        <div class="jawab">${teksKosong(f[k])}</div>`).join("")}
+      <div class="perj-sub">Dengan bersungguh-sungguh dan penuh kesadaran kami menyatakan bahwa:</div>
+      ${pernyataan.map((t2, i) => `
+        <div class="perj-item"><div class="n">${i + 1}.</div><div class="t">${esc(t2)}</div></div>`).join("")}
+      <div class="ttd-kanan">
+        ${barisTanggal(t)}
+        <div class="meterai">Meterai Rp. 10.000</div>
+        <div class="ttd-nama">( ........................................ )</div>
+        <div class="ttd-label">Orang Tua / Wali</div>
       </div>
-    </section>`;
-  }
-
-  // ===== CETAK: FORMULIR WALI (dicetak terpisah dari formulir awal) =====
-  function htmlFormWali(s, t) {
-    const f = s.form_wali || {};
-    const yt = v => `<span class="cb">${v === "Ya" ? "X" : ""}</span>Ya &nbsp;&nbsp;<span class="cb">${v === "Tidak" ? "X" : ""}</span>Tidak`;
-    const kur = v => ["Kurang", "Cukup", "Baik"].map(x =>
-      `<span class="cek"><span class="cb">${v === x ? "X" : ""}</span>${x}</span>`).join("");
-    const isi = (tipe, v) => tipe === "yt" ? yt(v) : tipe === "kur" ? kur(v) : teksKosong(v);
-
-    const bagian = WALI_BAGIAN.map(([judul, items]) => `
-      <div class="seg">
-        <div class="seg-judul">${esc(judul)}</div>
-        <table class="tbl">${COLS_WALI}
-          ${items.map(([k, l, tipe], i) => `<tr><td>${i + 1}.</td><td>${esc(l)}</td><td>:</td><td>${isi(tipe, f[k])}</td></tr>`).join("")}
-        </table>
-      </div>`).join("");
-
-    return `<section class="page panjang">
-      <img class="kop" src="kop.png" alt="">
-      <div class="isi">
-        <h3 class="judul">PROFIL CALON SANTRI</h3>
-        <div class="seg">
-          <table class="tbl">${COLS_PROFIL}
-            <tr><td></td><td>Nama santri</td><td>:</td><td>${teksKosong(s.nama_lengkap)}</td></tr>
-            <tr><td></td><td>Tahun ajaran tujuan</td><td>:</td><td>${teksKosong(s.tahun_ajaran_masuk)}</td></tr>
-          </table>
-        </div>
-        ${bagian}
-        <div class="blok-tetap">
-          <div class="perj-sub">Bersama ini kami menyatakan bahwa semua data yang telah diisi adalah benar dan dapat dipertanggungjawabkan kebenarannya.</div>
-          <div class="dua-ttd">
-            <div></div>
-            <div>${barisTanggal(t)}</div>
-          </div>
-          <div class="dua-ttd" style="margin-top:4mm">
-            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ayah/Wali</div>
-            <div><div class="ttd-kotak"></div>( ........................................ )<br>Ibu/Wali</div>
-          </div>
-        </div>
-      </div>
-    </section>`;
+    </div>`;
   }
 
   KUTTAB.halaman({
@@ -740,12 +704,18 @@
         if (r.isDenied) bukaBukti(s.bukti_bayar_path);
       }
 
-      // ===== CETAK: profil dan surat pernyataan dalam satu jendela =====
-      async function cetakDataCalon(id) {
+      // ===== CETAK: satu dokumen lengkap =====
+      async function cetakLengkap(id) {
         const { data: s, error } = await sb.from("santri").select("*").eq("id", id).maybeSingle();
         if (error) return gagal(error);
         if (!s) return peringatan("Data calon tidak ditemukan.");
         if (!s.jadwal_interview) return peringatan("Jadwal interview belum diatur untuk calon ini.");
+
+        try {
+          await muatWaliBagian();
+        } catch (e) {
+          return gagal(e);
+        }
 
         const t = await pilihTanggalCetak("Tanggal surat pernyataan");
         if (!t) return;
@@ -758,20 +728,27 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<title>Profil - ${esc(s.nama_lengkap)}</title>
+<title>Formulir - ${esc(s.nama_lengkap)}</title>
 <base href="${location.href}">
-<style>${CSS_CETAK}</style>
+<style>${CSS_CETAK}${CSS_WALI_TAMBAHAN}</style>
 </head>
 <body>
-${htmlProfil(s)}
-${htmlSurat(t)}
+<section class="page panjang">
+  <img class="kop" src="kop.png" alt="">
+  <div class="isi">
+    <h3 class="judul">PROFIL CALON SANTRI DAN SURAT PERNYATAAN</h3>
+    ${segProfil(s)}
+    ${segWali(s)}
+    ${blokPernyataan(s, t)}
+  </div>
+</section>
 </body>
 </html>`);
         w.document.close();
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
-      // ===== FORM WALI: status, cetak, dan kirim (kirim disembunyikan jika TAMPILKAN_KIRIM_WALI = false) =====
+      // ===== FORM WALI: status dan kirim (kirim disembunyikan jika TAMPILKAN_KIRIM_WALI = false) =====
       function aksiWali(s) {
         const st = s.form_wali_status || "Belum";
         const badge = st === "Sudah diisi"
@@ -780,11 +757,8 @@ ${htmlSurat(t)}
             ? '<span class="badge badge-info">Dikirim</span>'
             : '<span class="badge badge-warning">Belum</span>';
         const tombol = [];
-        if (st === "Sudah diisi") {
-          tombol.push(`<button class="btn btn-sm btn-outline-dark" data-cetakwali="${s.id}"><i class="fas fa-print"></i> Cetak form wali</button>`);
-        }
         if (admin && TAMPILKAN_KIRIM_WALI) {
-          tombol.push(`<button class="btn btn-sm btn-outline-success ${tombol.length ? "mt-1" : ""}" data-kirimwali="${s.id}">
+          tombol.push(`<button class="btn btn-sm btn-outline-success" data-kirimwali="${s.id}">
             <i class="fab fa-whatsapp"></i> ${st === "Belum" ? "Kirim" : "Kirim ulang"} form wali</button>`);
         }
         return `<div class="mb-1">${badge}</div>${tombol.join("")}`;
@@ -832,42 +806,6 @@ ${htmlSurat(t)}
           peringatan("Gagal menghubungi server: " + e.message);
         }
         loadCalon();
-      }
-
-      async function cetakFormWali(id) {
-        const { data: s, error } = await sb.from("santri")
-          .select("nama_lengkap, tahun_ajaran_masuk, form_wali, form_wali_status")
-          .eq("id", id).maybeSingle();
-        if (error) return gagal(error);
-        if (!s || s.form_wali_status !== "Sudah diisi") return peringatan("Formulir wali belum diisi.");
-
-        try {
-          await muatWaliBagian();
-        } catch (e) {
-          return gagal(e);
-        }
-
-        const t = await pilihTanggalCetak("Tanggal formulir wali");
-        if (!t) return;
-
-        const w = window.open("", "_blank");
-        if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
-
-        w.document.open();
-        w.document.write(`<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<title>Form Wali - ${esc(s.nama_lengkap)}</title>
-<base href="${location.href}">
-<style>${CSS_CETAK}${CSS_WALI_TAMBAHAN}</style>
-</head>
-<body>
-${htmlFormWali(s, t)}
-</body>
-</html>`);
-        w.document.close();
-        w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
       // ===== TA TUJUAN CALON (sebelum diterima) =====
@@ -1037,8 +975,7 @@ ${htmlFormWali(s, t)}
         };
 
         p.querySelectorAll("[data-detail]").forEach(b => b.onclick = () => lihatDetail(Number(b.dataset.detail)));
-        p.querySelectorAll("[data-cetak]").forEach(b => b.onclick = () => cetakDataCalon(Number(b.dataset.cetak)));
-        p.querySelectorAll("[data-cetakwali]").forEach(b => b.onclick = () => cetakFormWali(Number(b.dataset.cetakwali)));
+        p.querySelectorAll("[data-cetak]").forEach(b => b.onclick = () => cetakLengkap(Number(b.dataset.cetak)));
         p.querySelectorAll("[data-kirimwali]").forEach(b => b.onclick = () => kirimFormWali(byId[Number(b.dataset.kirimwali)]));
 
         if (admin) {
