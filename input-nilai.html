@@ -953,8 +953,7 @@ ${isi}
 
         if (!rows.length) return peringatan("Belum ada deskripsi yang diisi.");
 
-        const { error } = await sb.from("deskripsi_rapor")
-          .upsert(rows, { onConflict: "santri_id,semester_id,aspek_id" });
+        const { error } = await sb.rpc("simpan_deskripsi", { p: rows });
         if (error) return gagal(error);
 
         toast("Tersimpan " + rows.length + " deskripsi.");
