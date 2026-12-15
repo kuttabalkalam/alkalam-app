@@ -30,7 +30,7 @@
   KUTTAB.halaman({
     aktif: "pengaturan",
     judul: "Pengaturan",
-    roles: ["admin"],
+    roles: ["admin", "kepala"],
     render: async ({ sb, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
       konten.innerHTML = `
         <ul class="nav nav-tabs mb-3">
@@ -48,6 +48,29 @@
       const panel = $("panel");
       const MEMUAT = '<p class="text-muted">Memuat...</p>';
       const rupiah = n => "Rp" + String(n ?? 0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+      // Dialog konfirmasi dengan mengetik kata tertentu
+      async function ketik(judul, kata, teks) {
+        const r = await Swal.fire({
+          icon: "warning",
+          title: judul,
+          html: teks + `<br><br>Ketik <b>${kata}</b> untuk konfirmasi.`,
+          input: "text",
+          inputPlaceholder: kata,
+          showCancelButton: true,
+          confirmButtonText: "Lanjutkan",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: v => {
+            if ((v || "").trim() !== kata) {
+              Swal.showValidationMessage("Ketik " + kata + " dengan benar.");
+              return false;
+            }
+            return true;
+          }
+        });
+        return r.isConfirmed;
+      }
 
       // ===== PENDAFTARAN =====
       async function tabPendaftaran() {
@@ -98,18 +121,29 @@
         };
       }
 
-      // ===== TAHUN AJARAN (termasuk biaya SPP) =====
+      // ===== TAHUN AJARAN, BIAYA SPP, DAN SEMESTER =====
       async function tabTahun() {
         panel.innerHTML = MEMUAT;
         const [ta, sm] = await Promise.all([
           sb.from("tahun_ajaran").select("id, kode, aktif, pendaftaran, biaya_spp").order("kode"),
-          sb.from("semester").select("id, nomor, aktif, tahun_ajaran_id")
+          sb.from("semester").select("id, nomor, aktif, tahun_ajaran_id, ditutup_at")
         ]);
         if (ta.error) return gagal(ta.error);
         if (sm.error) return gagal(sm.error);
 
         const daftarTA = ta.data || [];
-        const semesterDi = id => (sm.data || []).filter(s => s.tahun_ajaran_id === id).sort((a, b) => a.nomor - b.nomor);
+        const semuaSem = sm.data || [];
+        const semesterDi = id => semuaSem.filter(s => s.tahun_ajaran_id === id).sort((a, b) => a.nomor - b.nomor);
+        const taAktif = daftarTA.find(t => t.aktif) || null;
+        const ganjil = taAktif ? semuaSem.find(s => s.tahun_ajaran_id === taAktif.id && s.nomor === 1) : null;
+        const genap = taAktif ? semuaSem.find(s => s.tahun_ajaran_id === taAktif.id && s.nomor === 2) : null;
+
+        const semBadge = s => {
+          if (!s) return '<span class="text-muted">-</span>';
+          if (s.ditutup_at) return '<span class="badge badge-secondary">ditutup</span>';
+          if (s.aktif) return '<span class="badge badge-success">aktif</span>';
+          return '<span class="badge badge-light border">belum</span>';
+        };
 
         panel.innerHTML = `
           <div class="card card-outline card-warning"><div class="card-body p-0"><div class="tabel-wrap">
@@ -135,27 +169,52 @@
             </table>
           </div></div></div>
 
-          <div class="card card-outline card-info mt-3"><div class="card-body">
-            <h6 class="font-weight-bold">Tambah tahun ajaran baru</h6>
-            <div class="form-row align-items-end">
-              <div class="col-12 col-md-4 mb-2">
-                <label class="small mb-1">Kode (contoh 2027-2028)</label>
-                <input id="tBaru" class="form-control" placeholder="2027-2028">
-              </div>
-              <div class="col-12 col-md-4 mb-2">
-                <label class="small mb-1">Biaya SPP (Rp)</label>
-                <input id="tSpp" type="number" min="1" step="1000" value="500000" class="form-control">
-              </div>
-              <div class="col-12 col-md-4 mb-2">
-                <button class="btn btn-kuning" id="btnTambahTa"><i class="fas fa-plus"></i> Tambah</button>
-              </div>
+          <div class="row mt-3">
+            <div class="col-lg-6 mb-3">
+              <div class="card card-outline card-info h-100"><div class="card-body">
+                <h6 class="font-weight-bold">Tambah tahun ajaran baru</h6>
+                <div class="form-row align-items-end">
+                  <div class="col-12 mb-2">
+                    <label class="small mb-1">Kode (contoh 2027-2028)</label>
+                    <input id="tBaru" class="form-control" placeholder="2027-2028">
+                  </div>
+                  <div class="col-8 mb-2">
+                    <label class="small mb-1">Biaya SPP (Rp)</label>
+                    <input id="tSpp" type="number" min="1" step="1000" value="500000" class="form-control">
+                  </div>
+                  <div class="col-4 mb-2">
+                    <button class="btn btn-kuning btn-block" id="btnTambahTa"><i class="fas fa-plus"></i> Tambah</button>
+                  </div>
+                </div>
+                <p class="small text-muted mb-0">
+                  Tahun baru dibuat tidak aktif, dengan dua semester. Biaya SPP dipakai di pengumuman penerimaan calon tahun tersebut.
+                  Aktifkan setelah rombel dan penugasannya siap.
+                </p>
+              </div></div>
             </div>
-            <p class="small text-muted mb-0">
-              Tahun baru dibuat tidak aktif, dengan dua semester. Biaya SPP dipakai di pengumuman penerimaan calon tahun tersebut.
-              Aktifkan setelah rombel dan penugasannya siap.
-            </p>
-          </div></div>`;
 
+            <div class="col-lg-6 mb-3">
+              <div class="card card-outline card-danger h-100"><div class="card-body">
+                <h6 class="font-weight-bold">Semester ${taAktif ? esc(taAktif.kode) : ""}</h6>
+                ${taAktif ? `
+                  <div class="small mb-2">
+                    Ganjil: ${semBadge(ganjil)} &nbsp; Genap: ${semBadge(genap)}
+                  </div>
+                  <div class="mb-2">
+                    <button class="btn btn-sm btn-outline-dark" id="semCek"><i class="fas fa-clipboard-check"></i> Cek kesiapan ganjil</button>
+                    <button class="btn btn-sm btn-danger ml-1" id="semTutup" ${ganjil && ganjil.aktif && !ganjil.ditutup_at ? "" : "disabled"}><i class="fas fa-lock"></i> Tutup ganjil</button>
+                    <button class="btn btn-sm btn-kuning ml-1" id="semGenap" ${ganjil && ganjil.ditutup_at && genap && !genap.aktif ? "" : "disabled"}><i class="fas fa-play"></i> Aktifkan genap</button>
+                  </div>
+                  <p class="small text-muted mb-2">
+                    Tutup ganjil hanya bisa jika tidak ada item wajib. Aktifkan genap hanya setelah ganjil ditutup.
+                  </p>
+                  <div id="semHasil"></div>
+                ` : '<p class="small text-muted mb-0">Belum ada tahun ajaran aktif.</p>'}
+              </div></div>
+            </div>
+          </div>`;
+
+        // Simpan biaya SPP per tahun
         panel.querySelectorAll("[data-simpan-spp]").forEach(b => b.onclick = async () => {
           const kode = b.dataset.simpanSpp;
           const input = panel.querySelector(`[data-spp="${kode}"]`);
@@ -176,6 +235,7 @@
           tabTahun();
         });
 
+        // Aktifkan tahun ajaran dengan konfirmasi ketik kode
         panel.querySelectorAll("[data-aktifkan]").forEach(b => b.onclick = async () => {
           const kode = b.dataset.aktifkan;
           const r = await Swal.fire({
@@ -205,6 +265,7 @@
           tabTahun();
         });
 
+        // Tambah tahun ajaran baru beserta biaya SPP-nya
         $("btnTambahTa").onclick = async () => {
           const kode = $("tBaru").value.trim();
           const spp = Number($("tSpp").value);
@@ -223,9 +284,61 @@
           toast("Tahun ajaran " + kode + " ditambahkan dengan SPP " + rupiah(spp) + ".");
           tabTahun();
         };
+
+        // Semester: hanya untuk tahun ajaran yang aktif
+        if (taAktif) {
+          $("semCek").onclick = () => semCek(ganjil);
+          $("semTutup").onclick = () => semTutup(ganjil);
+          $("semGenap").onclick = () => semGenap(taAktif);
+        }
       }
 
-            // ===== KELAS & PENUGASAN =====
+      async function semCek(s) {
+        if (!s) return peringatan("Semester ganjil belum ada.");
+        const { data, error } = await sb.rpc("semester_cek_tutup", { p_semester: s.id });
+        if (error) return gagal(error);
+
+        const list = data || [];
+        const wajib = list.filter(x => x.wajib);
+        const info = list.filter(x => !x.wajib);
+        const baris = (arr, cls) => arr.map(x => `<tr class="${cls}">
+          <td>${esc(x.kelas)}</td><td>${esc(x.mapel || "-")}</td><td>${esc(x.keterangan)}</td>
+        </tr>`).join("");
+
+        $("semHasil").innerHTML = `
+          <div class="font-weight-bold mb-1 ${wajib.length ? "text-danger" : "text-success"}">
+            ${wajib.length ? wajib.length + " hal wajib diselesaikan." : "Siap ditutup."}
+          </div>
+          ${wajib.length ? `<div class="tabel-wrap mb-2"><table class="table table-sm mb-0"><tbody>${baris(wajib, "text-danger")}</tbody></table></div>` : ""}
+          ${info.length ? `
+            <div class="small font-weight-bold mt-2">Dilewati, belum ada guru (pastikan memang tidak diajarkan)</div>
+            <div class="tabel-wrap"><table class="table table-sm mb-0"><tbody>${baris(info, "text-muted")}</tbody></table></div>` : ""}`;
+      }
+
+      async function semTutup(s) {
+        if (!s) return;
+        const ok = await ketik("Tutup semester ganjil?", "TUTUP",
+          "Semester ganjil akan ditandai selesai. Pastikan kesiapan sudah dicek.");
+        if (!ok) return;
+
+        const { error } = await sb.rpc("tutup_semester", { p_semester: s.id });
+        if (error) return peringatan(error.message);
+        toast("Semester ganjil ditutup.");
+        tabTahun();
+      }
+
+      async function semGenap(t) {
+        const ok = await ketik("Aktifkan semester genap?", "GENAP",
+          "Input nilai, absensi, dan jurnal akan berpindah ke semester genap.");
+        if (!ok) return;
+
+        const { error } = await sb.rpc("aktifkan_semester_genap", { p_ta: t.id });
+        if (error) return peringatan(error.message);
+        toast("Semester genap aktif.");
+        tabTahun();
+      }
+
+      // ===== KELAS & PENUGASAN =====
       const KAP_MAKS = 12;
       const PERAN_AJAR = ["guru", "kepala", "admin"];
       const TINGKAT = ["Kuttab Awal 1","Kuttab Awal 2","Kuttab Awal 3","Kuttab Qonuni 1","Kuttab Qonuni 2","Kuttab Qonuni 3","Kuttab Qonuni 4"];
