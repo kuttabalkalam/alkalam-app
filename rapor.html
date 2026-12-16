@@ -139,6 +139,21 @@ body > .wm:not(#x) {
   z-index: 9999 !important;
   pointer-events: none;
 }
+@media print {
+  .page {
+    --margin-atas: 15mm;
+    --margin-bawah: 15mm;
+    padding-top: var(--margin-atas) !important;
+    padding-bottom: var(--margin-bawah) !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    -webkit-box-decoration-break: clone !important;
+    box-decoration-break: clone !important;
+  }
+  .page > .kop {
+    margin-top: calc(-1 * var(--margin-atas)) !important;
+  }
+}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
