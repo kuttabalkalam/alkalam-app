@@ -8,8 +8,14 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/css/adminlte.min.css">
 <link rel="stylesheet" href="ui.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  /* ===== Pratinjau di layar ===== */
+  .tabs-kuttab .nav-link { color: #1a1a1a; }
+  .tabs-kuttab .nav-link.active { background: #f2c94c; color: #1a1a1a; font-weight: 600; }
+
+  /* ===== Pratinjau rapor di layar ===== */
   .pratinjau { overflow-x: auto; background: #dfe7ef; padding: 12px; border-radius: 6px; }
   .page {
     width: 210mm; margin: 0 auto 14px; padding-bottom: 8mm; box-sizing: border-box;
@@ -17,7 +23,7 @@
   }
   .page.lampiran, .page.mawas, .page.identitas { border-top: 1px dashed #ccc; }
   .kop { display: block; width: 100%; margin: 0; }
-  .isi { padding: 0 12mm; color: #111; font-size: 14px; }
+  .isi { padding: 0 12mm; color: #111; font-size: 12px; }
   h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; line-height: 1.5; }
 
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
@@ -57,7 +63,7 @@
   .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 14mm 0 10mm; }
   .identitas .isi { padding: 0 16mm; }
   .id-tabel { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
-  .id-tabel td { padding: 2px 2px; vertical-align: top; line-height: 1.7; font-weight: bold;}
+  .id-tabel td { padding: 2px 2px; vertical-align: top; line-height: 1.7; }
   .id-tabel td.no { width: 5%; }
   .id-tabel td.lbl { width: 32%; }
   .id-tabel td.lbl.sisip { padding-left: 4mm; }
@@ -67,38 +73,43 @@
   .id-foto { width: 30mm; height: 40mm; border: 1px solid #000; }
   .id-ttd { width: 70mm; text-align: center; }
 
-  /* ===== Cetak: hanya halaman rapor yang keluar, mulai dari pojok kiri atas ===== */
-  .watermark {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: 110mm;
-  transform: translate(-50%, -50%);
-  opacity: 0.15;
-  z-index: 0;
-  pointer-events: none;
-}
-body > :not(.watermark) 
-  {
-  position: relative;
-  z-index: 1;
-}
-body, .page, .lembar {
-  background: transparent !important;
-}
-  @media print {
-  html, body, .page, .lembar, .content-wrapper, .card, .card-body, .content, .container-fluid {
-    background: transparent !important;
-    box-shadow: none !important;
+  /* ===== Label nama ===== */
+  .lembar-pratinjau { background: #dfe7ef; padding: 12px; overflow-x: auto; border-radius: 6px; }
+  .halaman {
+    width: 210mm; height: 297mm; margin: 0 auto 14px; padding: 3.3mm 0 0 2.8mm;
+    box-sizing: border-box; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow: hidden;
   }
-  .watermark {
-    opacity: 0.2;
+  .lb-label {
+    width: 450px; height: 150px; margin: 0 0 8px 0; box-sizing: border-box;
+    background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-}
+  .halaman > .lb-label:last-child { margin-bottom: 0; }
+  .lb-nama {
+    font-family: 'Cinzel', serif; font-weight: 700; color: #d4af37;
+    white-space: nowrap; line-height: 1; letter-spacing: .04em;
+  }
+
+  /* ===== Watermark logo di tengah setiap halaman cetak ===== */
+  .wm {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 0; pointer-events: none;
+  }
+  .wm img {
+    width: 110mm; opacity: 0.15;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  #cetak { background: transparent !important; position: static !important; z-index: auto !important; }
+  .page { position: relative !important; }
+  .isi { position: relative; z-index: 1; }
+  body, .page, .lembar { background: transparent !important; }
+
+  /* ===== Cetak ===== */
+  @page { size: A4; margin: 0; }
   @media print {
-    @page { size: A4; margin: 0; }
+    .wm img { opacity: 0.2; }
     html, body { width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-    body > *:not(#cetak) { display: none !important; }
+    body > *:not(#cetak):not(.wm) { display: none !important; }
     #cetak {
       display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important;
       background: #fff !important; border: 0 !important; box-shadow: none !important; overflow: visible !important;
@@ -109,51 +120,10 @@ body, .page, .lembar {
     }
     .page:last-child { page-break-after: auto; }
     .page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
+    .halaman { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
+    .halaman:last-child { break-after: auto; page-break-after: auto; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
-#cetak { background: transparent !important; position: static !important; z-index: auto !important; }
-.page { position: relative !important; }
-.isi { position: relative; z-index: 1; }
-.wm {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 0;
-  pointer-events: none;
-}
-.wm img {
-  width: 110mm; opacity: 0.15;
-  -webkit-print-color-adjust: exact; print-color-adjust: exact;
-}
-@media print {
-  .wm img { opacity: 0.2; }
-}
-body > .wm:not(#x) {
-  display: flex !important;
-  position: fixed !important;
-  inset: 0 !important;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999 !important;
-  pointer-events: none;
-}
-@media print {
-  .page {
-    --margin-atas: 15mm;
-    --margin-bawah: 15mm;
-    padding-top: var(--margin-atas) !important;
-    padding-bottom: var(--margin-bawah) !important;
-    box-sizing: border-box !important;
-    overflow: visible !important;
-    -webkit-box-decoration-break: clone !important;
-    box-decoration-break: clone !important;
-  }
-  .page > .kop {
-    margin-top: calc(-1 * var(--margin-atas)) !important;
-  }
-}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -173,6 +143,7 @@ body > .wm:not(#x) {
     render: async ({ sb, me, konten, gagal, esc }) => {
       const $ = id => document.getElementById(id);
       const admin = me.peran === "admin";
+      const PER_LABEL = 7;
 
       const pesan = (t, tipe = "info") => {
         const el = $("pesan");
@@ -197,8 +168,10 @@ body > .wm:not(#x) {
       const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
       const tglIndo = iso => { if (!iso) return "-"; const [y, m, d] = iso.split("-"); return Number(d) + " " + BULAN[Number(m) - 1] + " " + y; };
       const teksAman = v => v == null || v === "" ? "-" : esc(v);
+      const teksKosong = v => (v == null || String(v).trim() === "") ? "" : esc(String(v));
 
       const SANTRI_IDENT = "id, nis, nama_lengkap, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, alamat, alamat_dom_rt, alamat_dom_rw, alamat_dom_desa, alamat_dom_kecamatan, alamat_dom_kodepos, hp_orang_tua, nama_ayah, nama_ibu, pekerjaan_ayah, pekerjaan_ibu, tanggal_aktif, tanggal_diterima, identitas_cetak_at, anak_ke, status_dalam_keluarga, sekolah_asal, wali_nama, wali_alamat, wali_telp, wali_pekerjaan";
+
       // Struktur: kelompok > mapel > sub-komponen (anak). Mapel tanpa anak adalah baris tunggal.
       const STRUKTUR = [
         { kelompok: "I. Muatan Khusus", mapel: [
@@ -301,7 +274,7 @@ body > .wm:not(#x) {
             <h3 class="judul">RAPOR SEMESTER ${semLabel}<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
             ${htmlIdentitas(s, ctx)}
             <table class="tabel">
-            <colgroup><col style="width:22%"><col style="width:34%"><col style="width:15%"><col style="width:29%"></colgroup>
+              <colgroup><col style="width:22%"><col style="width:34%"><col style="width:15%"><col style="width:29%"></colgroup>
               <tr><th colspan="2" rowspan="2">MATA PELAJARAN</th><th colspan="2">PENILAIAN</th></tr>
               <tr><th>ANGKA</th><th>HURUF</th></tr>
               ${rows.join("")}
@@ -416,9 +389,7 @@ body > .wm:not(#x) {
         </section>`;
       }
 
-            // Identitas santri: data dari database. Kolom yang belum diisi dibiarkan kosong, tanpa strip.
-      const teksKosong = v => (v == null || String(v).trim() === "") ? "" : esc(String(v));
-
+      // Identitas santri: data dari database. Kolom yang belum diisi dibiarkan kosong, tanpa strip.
       function htmlIdentitasSantri(s, ctx) {
         const jk = s.jenis_kelamin === "L" ? "Laki-laki" : s.jenis_kelamin === "P" ? "Perempuan" : "-";
         const alamat = [
@@ -497,66 +468,98 @@ body > .wm:not(#x) {
       let rombelList = [];
       let identitasIds = [];
 
-      // ===== Kerangka halaman =====
+      // ===== Kerangka halaman: dua tab, Rapor dan Label Nama =====
       konten.innerHTML = `
-        <div class="card card-outline card-warning no-print">
-          <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-file-alt"></i> Filter Rapor</h3>
+        <ul class="nav nav-tabs tabs-kuttab mb-3">
+          <li class="nav-item"><a class="nav-link active" href="#" data-tab="rapor">Rapor</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="label">Label Nama</a></li>
+        </ul>
+
+        <div id="pRapor">
+          <div class="card card-outline card-warning no-print">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fas fa-file-alt"></i> Filter Rapor</h3>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-12 col-md-3">
+                  <div class="form-group"><label class="small mb-1">Tahun ajaran</label>
+                    <select id="taSel" class="form-control"></select></div>
+                </div>
+                <div class="col-12 col-md-3">
+                  <div class="form-group"><label class="small mb-1">Semester</label>
+                    <select id="semSel" class="form-control"></select></div>
+                </div>
+                <div class="col-12 col-md-3">
+                  <div class="form-group"><label class="small mb-1">Kelas</label>
+                    <select id="rombelSel" class="form-control"></select></div>
+                </div>
+                <div class="col-12 col-md-3">
+                  <div class="form-group"><label class="small mb-1">Tanggal rapor</label>
+                    <input type="date" id="tanggal" class="form-control"></div>
+                </div>
+              </div>
+              <div class="custom-control custom-checkbox">
+                <input class="custom-control-input" type="checkbox" id="lampiranChk" checked>
+                <label class="custom-control-label" for="lampiranChk">Sertakan lampiran deskripsi (semester ganjil)</label>
+              </div>
+              ${admin ? `
+              <div class="custom-control custom-checkbox mt-2">
+                <input class="custom-control-input" type="checkbox" id="identitasChk" checked>
+                <label class="custom-control-label" for="identitasChk">Sertakan halaman identitas santri (hanya yang belum pernah dicetak)</label>
+              </div>
+              <div class="custom-control custom-checkbox">
+                <input class="custom-control-input" type="checkbox" id="identitasUlang">
+                <label class="custom-control-label" for="identitasUlang">Cetak ulang identitas untuk semua santri</label>
+              </div>` : ""}
+            </div>
+            <div class="card-footer">
+              <button class="btn btn-kuning" id="tampil"><i class="fas fa-search"></i> Tampilkan</button>
+              <button class="btn btn-hitam" id="cetakBtn"><i class="fas fa-print"></i> Cetak / Simpan PDF</button>
+              <span id="pesan"></span>
+            </div>
           </div>
-          <div class="card-body">
-            <div class="row">
-              <div class="col-12 col-md-3">
-                <div class="form-group"><label class="small mb-1">Tahun ajaran</label>
-                  <select id="taSel" class="form-control"></select></div>
-              </div>
-              <div class="col-12 col-md-3">
-                <div class="form-group"><label class="small mb-1">Semester</label>
-                  <select id="semSel" class="form-control"></select></div>
-              </div>
-              <div class="col-12 col-md-3">
-                <div class="form-group"><label class="small mb-1">Kelas</label>
-                  <select id="rombelSel" class="form-control"></select></div>
-              </div>
-              <div class="col-12 col-md-3">
-                <div class="form-group"><label class="small mb-1">Tanggal rapor</label>
-                  <input type="date" id="tanggal" class="form-control"></div>
+
+          <div class="card card-outline card-info">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fas fa-eye"></i> Pratinjau</h3>
+            </div>
+            <div class="card-body p-0">
+              <div class="pratinjau" id="cetak">
+                <p class="text-center text-muted p-4 mb-0">Pilih kelas dan semester, lalu klik Tampilkan.</p>
               </div>
             </div>
-            <div class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" id="lampiranChk" checked>
-              <label class="custom-control-label" for="lampiranChk">Sertakan lampiran deskripsi (semester ganjil)</label>
-            </div>
-            ${admin ? `
-            <div class="custom-control custom-checkbox mt-2">
-              <input class="custom-control-input" type="checkbox" id="identitasChk" checked>
-              <label class="custom-control-label" for="identitasChk">Sertakan halaman identitas santri (hanya yang belum pernah dicetak)</label>
-            </div>
-            <div class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" id="identitasUlang">
-              <label class="custom-control-label" for="identitasUlang">Cetak ulang identitas untuk semua santri</label>
-            </div>` : ""}
-          </div>
-          <div class="card-footer">
-            <button class="btn btn-kuning" id="tampil"><i class="fas fa-search"></i> Tampilkan</button>
-            <button class="btn btn-hitam" id="cetakBtn"><i class="fas fa-print"></i> Cetak / Simpan PDF</button>
-            <span id="pesan"></span>
           </div>
         </div>
 
-        <div class="card card-outline card-info">
-          <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-eye"></i> Pratinjau</h3>
-          </div>
-          <div class="card-body p-0">
-            <div class="pratinjau" id="cetak">
-              <p class="text-center text-muted p-4 mb-0">Pilih kelas dan semester, lalu klik Tampilkan.</p>
+        <div id="pLabel" style="display:none">
+          <div class="card card-outline card-warning"><div class="card-body">
+            <div class="form-row align-items-end">
+              <div class="col-md-6 mb-2">
+                <label class="small mb-1">Kelas</label>
+                <select id="lbKelas" class="form-control"></select>
+              </div>
+              <div class="col-md-6 mb-2 text-md-right">
+                <button class="btn btn-kuning" id="lbTampil"><i class="fas fa-search"></i> Tampilkan</button>
+                <button class="btn btn-hitam ml-1" id="lbCetak"><i class="fas fa-print"></i> Cetak</button>
+              </div>
             </div>
-          </div>
+            <p class="small text-muted mb-0" id="lbInfo"></p>
+          </div></div>
+          <div class="lembar-pratinjau" id="lbPratinjau"></div>
         </div>`;
 
       $("taSel").innerHTML = taList.map(t =>
         `<option value="${t.id}" ${t.aktif ? "selected" : ""}>${esc(t.kode)}${t.aktif ? " (aktif)" : ""}</option>`).join("");
       $("tanggal").value = new Date().toLocaleDateString("sv-SE");
+
+      // Pindah tab
+      konten.querySelectorAll("[data-tab]").forEach(a => a.onclick = e => {
+        e.preventDefault();
+        konten.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === a));
+        $("pRapor").style.display = a.dataset.tab === "rapor" ? "" : "none";
+        $("pLabel").style.display = a.dataset.tab === "label" ? "" : "none";
+      });
 
       async function muatRombel() {
         const taId = Number($("taSel").value);
@@ -567,6 +570,7 @@ body > .wm:not(#x) {
 
         rombelList = data || [];
         $("rombelSel").innerHTML = rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
+        isiLabelKelas();
 
         if (!rombelList.length) pesan("Belum ada kelas di tahun ajaran ini.", "info");
         else pesan("");
@@ -582,7 +586,7 @@ body > .wm:not(#x) {
         if (def) $("semSel").value = String(def.id);
       }
 
-      // Cetak: rapor dibuka di jendela baru yang hanya berisi halaman rapor
+      // Cetak rapor: dibuka di jendela baru yang hanya berisi halaman rapor
       function cetakRapor() {
         const area = $("cetak");
         if (!area.querySelector(".page")) return pesan("Tampilkan rapor terlebih dahulu.", "error");
@@ -598,6 +602,7 @@ body > .wm:not(#x) {
 <meta charset="UTF-8">
 <title>Rapor</title>
 <base href="${location.href}">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
 ${css}
 @page { size: A4; margin: 0; }
@@ -612,7 +617,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
 <div id="cetak">${area.innerHTML}</div>
 </body>
 </html>`);
-        w.document.body.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>');        
+        w.document.body.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>');
         w.document.close();
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
@@ -651,10 +656,102 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         $("identitasUlang").onchange = ulangPratinjau;
       }
 
+      // ===== Label nama: satu nama per kotak 450 x 150 px, 7 kotak per halaman A4 =====
+      function isiLabelKelas() {
+        $("lbKelas").innerHTML = `<option value="semua">Semua santri aktif (seluruh kelas)</option>` +
+          rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
+      }
+
+      async function ambilNamaLabel(pilih) {
+        const taId = Number($("taSel").value);
+        let q = sb.from("keanggotaan_rombel")
+          .select("santri:santri_id(nama_lengkap, status)")
+          .eq("tahun_ajaran_id", taId);
+        if (pilih !== "semua") q = q.eq("rombel_id", Number(pilih));
+
+        const { data, error } = await q;
+        if (error) { gagal(error); return null; }
+
+        return (data || [])
+          .map(x => x.santri)
+          .filter(s => s && s.status === "Aktif")
+          .map(s => s.nama_lengkap)
+          .sort((a, b) => a.localeCompare(b));
+      }
+
+      function bangunLabel(list) {
+        const halaman = [];
+        for (let i = 0; i < list.length; i += PER_LABEL) {
+          const bagian = list.slice(i, i + PER_LABEL);
+          halaman.push(`<div class="halaman">${bagian.map(n =>
+            `<div class="lb-label"><span class="lb-nama">${esc(n.toUpperCase())}</span></div>`
+          ).join("")}</div>`);
+        }
+        return halaman.join("");
+      }
+
+      // Ukuran huruf tiap label diperkecil sampai nama muat di dalam kotak
+      function sesuaikanHuruf() {
+        document.querySelectorAll("#lbPratinjau .lb-label").forEach(lb => {
+          const span = lb.querySelector(".lb-nama");
+          let size = 44;
+          span.style.fontSize = size + "px";
+          while ((span.offsetWidth > lb.clientWidth - 40 || span.offsetHeight > lb.clientHeight - 24) && size > 10) {
+            size -= 1;
+            span.style.fontSize = size + "px";
+          }
+        });
+      }
+
+      async function tampilLabel() {
+        const list = await ambilNamaLabel($("lbKelas").value);
+        if (!list) return;
+
+        if (!list.length) {
+          $("lbPratinjau").innerHTML = "";
+          $("lbInfo").textContent = "Tidak ada santri aktif pada pilihan ini.";
+          return;
+        }
+
+        $("lbPratinjau").innerHTML = bangunLabel(list);
+        sesuaikanHuruf();
+        const jumlahHal = Math.ceil(list.length / PER_LABEL);
+        $("lbInfo").textContent = list.length + " nama, " + jumlahHal + " halaman A4 (" + PER_LABEL + " label per halaman).";
+      }
+
+      function cetakLabel() {
+        const html = $("lbPratinjau").innerHTML;
+        if (!html) return ($("lbInfo").textContent = "Tampilkan label terlebih dahulu.");
+
+        const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
+        const w = window.open("", "_blank");
+        if (!w) return ($("lbInfo").textContent = "Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+
+        w.document.open();
+        w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Label Nama</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>${css}</style>
+</head>
+<body>
+<div id="cetak">${html}</div>
+</body>
+</html>`);
+        w.document.close();
+        w.addEventListener("load", () => setTimeout(() => w.print(), 500));
+      }
+
+      $("lbTampil").onclick = tampilLabel;
+      $("lbCetak").onclick = cetakLabel;
+      document.fonts.ready.then(sesuaikanHuruf);
+
       isiSemester();
       await muatRombel();
 
-      // ===== Tampilkan pratinjau =====
+      // ===== Tampilkan pratinjau rapor =====
       async function tampilkan() {
         const rombel = rombelList.find(r => r.id === Number($("rombelSel").value));
         const sem = semList.find(s => s.id === Number($("semSel").value));
@@ -772,136 +869,6 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       }
     }
   });
-</script>
-  <script>
-(() => {
-  const KUNCI = "kuttab_font_rapor";
-  const BAGIAN = [
-    ["judul",     "Judul halaman",           ["h3.judul", "h3.judul-id"], 14],
-    ["ident",     "Nama / Kelas / NIS",      [".ident"], 12],
-    ["rapor",     "Tabel nilai",             [".page.rapor table.tabel:not(.kecil)"], 12],
-    ["absen",     "Tabel absensi",           [".page.rapor .absen"], 12],
-    ["catatan",   "Catatan nilai",           [".catatan-nilai"], 11],
-    ["lampiran",  "Lampiran: mapel & header", [".page.lampiran table.tabel :is(th, td:not(.isi))"], 12],
-    ["deskripsi", "Lampiran: isi deskripsi",  [".page.lampiran table.tabel td.isi"], 12],
-    ["mawas",     "Tabel & kesimpulan MAWAS", [".page.mawas table.tabel", ".page.mawas .kesimpulan"], 12],
-    ["identitas", "Identitas santri",        [".id-tabel"], 12],
-    ["ttd",       "Tanda tangan",            [".ttd", ".ttd-kepala", ".id-ttd"], 12]
-  ];
-
-  let nilai = {};
-  try { nilai = JSON.parse(localStorage.getItem(KUNCI)) || {}; } catch (e) {}
-
-  const gaya = document.createElement("style");
-  document.head.appendChild(gaya);
-
-  function terapkan() {
-    gaya.textContent = BAGIAN.map(([id, , sel]) => {
-      const v = nilai[id] || {};
-      let aturan = "";
-      const ukuran = Number(v.size);
-      if (ukuran >= 6 && ukuran <= 30) aturan += `font-size:${ukuran}px !important;`;
-      if (["normal", "bold"].includes(v.weight)) aturan += `font-weight:${v.weight} !important;`;
-      const spasi = Number(v.spacing);
-      if (spasi >= 0.8 && spasi <= 3) aturan += `line-height:${spasi} !important;`;
-      if (!aturan) return "";
-      return sel.map(s => `#cetak ${s}, #cetak ${s} *`).join(",") + `{${aturan}}`;
-    }).join("\n");
-    try { localStorage.setItem(KUNCI, JSON.stringify(nilai)); } catch (e) {}
-  }
-
-  function pasang() {
-    const cetakBtn = document.getElementById("cetakBtn");
-    if (!cetakBtn || document.getElementById("fontBtn")) return;
-
-    const btn = document.createElement("button");
-    btn.id = "fontBtn";
-    btn.type = "button";
-    btn.className = "btn btn-outline-secondary ml-1";
-    btn.innerHTML = '<i class="fas fa-font"></i> Atur Font';
-    cetakBtn.after(btn);
-
-    const panel = document.createElement("div");
-    panel.className = "border rounded p-3 mt-3 bg-white";
-    panel.style.display = "none";
-    panel.innerHTML = `
-      <div class="table-responsive">
-        <table class="table table-sm mb-2" style="max-width:650px">
-          <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th><th>Line spacing</th></tr></thead>
-          <tbody>${BAGIAN.map(([id, label, , def]) => `
-            <tr>
-              <td class="align-middle">${label}</td>
-              <td><input type="number" min="6" max="30" step="0.5" class="form-control form-control-sm"
-                   data-id="${id}" data-k="size" placeholder="${def}"></td>
-              <td><select class="form-control form-control-sm" data-id="${id}" data-k="weight">
-                <option value="">Bawaan</option>
-                <option value="normal">Normal</option>
-                <option value="bold">Tebal</option>
-              </select></td>
-              <td><input type="number" min="0.8" max="3" step="0.1" class="form-control form-control-sm"
-                   data-id="${id}" data-k="spacing" placeholder="Bawaan"></td>              
-            </tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
-      <button type="button" class="btn btn-sm btn-outline-danger">
-        <i class="fas fa-undo"></i> Kembalikan ke bawaan
-      </button>`;
-    cetakBtn.closest(".card-footer").appendChild(panel);
-
-    const isiForm = () => panel.querySelectorAll("[data-id]").forEach(el => {
-      el.value = (nilai[el.dataset.id] || {})[el.dataset.k] || "";
-    });
-    isiForm();
-
-    btn.onclick = () => panel.style.display = panel.style.display === "none" ? "block" : "none";
-    panel.addEventListener("input", e => {
-      const { id, k } = e.target.dataset;
-      if (!id) return;
-      (nilai[id] ||= {})[k] = e.target.value;
-      terapkan();
-    });
-    panel.querySelector("button").onclick = () => { nilai = {}; isiForm(); terapkan(); };
-  }
-
-  terapkan();
-  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
-  pasang();
-})();
-</script>
-  <script>
-(() => {
-  const gaya = document.createElement("style");
-  gaya.textContent = `
-    table.tabel > thead.garis-ulang { display: table-header-group; }
-    table.tabel > tfoot.garis-ulang { display: table-footer-group; }
-    table.tabel > .garis-ulang tr { break-inside: avoid; }
-    table.tabel > .garis-ulang td {
-      height: 0 !important; padding: 0 !important;
-      font-size: 0 !important; line-height: 0 !important;
-      border: 0 !important;
-    }
-    table.tabel > thead.garis-ulang td { border-bottom: 1px solid #000 !important; }
-    table.tabel > tfoot.garis-ulang td { border-top: 1px solid #000 !important; }
-  `;
-  document.head.appendChild(gaya);
-
-  function pasang() {
-    document.querySelectorAll("#cetak table.tabel:not(.kecil)").forEach(t => {
-      if (t.querySelector(".garis-ulang")) return;
-      const kolom = t.querySelectorAll("colgroup col").length;
-      if (!kolom) return;
-      [t.createTHead(), t.createTFoot()].forEach(bagian => {
-        bagian.className = "garis-ulang";
-        const sel = bagian.insertRow().insertCell();
-        sel.colSpan = kolom;
-      });
-    });
-  }
-
-  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
-  pasang();
-})();
 </script>
 </body>
 </html>
