@@ -779,9 +779,11 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
   const BAGIAN = [
     ["judul",     "Judul halaman",           ["h3.judul", "h3.judul-id"], 14],
     ["ident",     "Nama / Kelas / NIS",      [".ident"], 12],
-    ["rapor",     "Tabel nilai & absensi",   [".page.rapor table.tabel"], 12],
+    ["rapor",     "Tabel nilai",             [".page.rapor table.tabel:not(.kecil)"], 12],
+    ["absen",     "Tabel absensi",           [".page.rapor .absen"], 12],
     ["catatan",   "Catatan nilai",           [".catatan-nilai"], 11],
-    ["lampiran",  "Tabel lampiran",          [".page.lampiran table.tabel"], 12],
+    ["lampiran",  "Lampiran: mapel & header", [".page.lampiran table.tabel :is(th, td:not(.isi))"], 12],
+    ["deskripsi", "Lampiran: isi deskripsi",  [".page.lampiran table.tabel td.isi"], 12],
     ["mawas",     "Tabel & kesimpulan MAWAS", [".page.mawas table.tabel", ".page.mawas .kesimpulan"], 12],
     ["identitas", "Identitas santri",        [".id-tabel"], 12],
     ["ttd",       "Tanda tangan",            [".ttd", ".ttd-kepala", ".id-ttd"], 12]
