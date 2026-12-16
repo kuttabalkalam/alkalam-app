@@ -17,7 +17,7 @@
   }
   .page.lampiran, .page.mawas, .page.identitas { border-top: 1px dashed #ccc; }
   .kop { display: block; width: 100%; margin: 0; }
-  .isi { padding: 0 12mm; color: #111; font-size: 12px; }
+  .isi { padding: 0 12mm; color: #111; font-size: 14px; }
   h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; line-height: 1.5; }
 
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
@@ -55,13 +55,14 @@
 
   /* Halaman identitas santri */
   .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 14mm 0 10mm; }
-  .id-tabel { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .id-tabel td { padding: 2px 4px; vertical-align: top; line-height: 1.7; }
-  .id-tabel td.no { width: 7%; }
-  .id-tabel td.lbl { width: 38%; }
-  .id-tabel td.lbl.sisip { padding-left: 18px; }
-  .id-tabel td.colon { width: 3%; }
-  .id-tabel td.val { width: 52%; }
+  .identitas .isi { padding: 0 16mm; }
+  .id-tabel { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  .id-tabel td { padding: 2px 2px; vertical-align: top; line-height: 1.7; font-weight: bold;}
+  .id-tabel td.no { width: 5%; }
+  .id-tabel td.lbl { width: 32%; }
+  .id-tabel td.lbl.sisip { padding-left: 4mm; }
+  .id-tabel td.colon { width: 3%; text-align: center; }
+  .id-tabel td.val { padding-left: 1mm; }
   .id-bawah { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10mm; font-size: 12px; }
   .id-foto { width: 30mm; height: 40mm; border: 1px solid #000; }
   .id-ttd { width: 70mm; text-align: center; }
@@ -114,9 +115,13 @@ body, .page, .lembar {
 .page { position: relative !important; }
 .isi { position: relative; z-index: 1; }
 .wm {
-  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-  display: flex; align-items: center; justify-content: center;
-  z-index: 0; pointer-events: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+  pointer-events: none;
 }
 .wm img {
   width: 110mm; opacity: 0.15;
@@ -272,7 +277,7 @@ body, .page, .lembar {
             <h3 class="judul">RAPOR SEMESTER ${semLabel}<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
             ${htmlIdentitas(s, ctx)}
             <table class="tabel">
-              <colgroup><col style="width:22%"><col style="width:40%"><col style="width:15%"><col style="width:23%"></colgroup>
+            <colgroup><col style="width:22%"><col style="width:34%"><col style="width:15%"><col style="width:29%"></colgroup>
               <tr><th colspan="2" rowspan="2">MATA PELAJARAN</th><th colspan="2">PENILAIAN</th></tr>
               <tr><th>ANGKA</th><th>HURUF</th></tr>
               ${rows.join("")}
@@ -583,8 +588,8 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
 <div id="cetak">${area.innerHTML}</div>
 </body>
 </html>`);
-        w.document.querySelectorAll(".page").forEach(p =>
-          p.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>'));        w.document.close();
+        w.document.body.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>');        
+        w.document.close();
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
