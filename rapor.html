@@ -110,6 +110,21 @@ body, .page, .lembar {
     .page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
+#cetak { background: transparent !important; position: static !important; z-index: auto !important; }
+.page { position: relative !important; }
+.isi { position: relative; z-index: 1; }
+.wm {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 0; pointer-events: none;
+}
+.wm img {
+  width: 110mm; opacity: 0.15;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+@media print {
+  .wm img { opacity: 0.2; }
+}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -568,8 +583,8 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
 <div id="cetak">${area.innerHTML}</div>
 </body>
 </html>`);
-        w.document.body.insertAdjacentHTML("afterbegin", '<img class="watermark" src="logo.png" alt="">');
-        w.document.close();
+        w.document.querySelectorAll(".page").forEach(p =>
+          p.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>'));        w.document.close();
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
