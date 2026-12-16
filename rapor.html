@@ -785,6 +785,8 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       const ukuran = Number(v.size);
       if (ukuran >= 6 && ukuran <= 30) aturan += `font-size:${ukuran}px !important;`;
       if (["normal", "bold"].includes(v.weight)) aturan += `font-weight:${v.weight} !important;`;
+      const spasi = Number(v.spacing);
+      if (spasi >= 0.8 && spasi <= 3) aturan += `line-height:${spasi} !important;`;
       if (!aturan) return "";
       return sel.map(s => `#cetak ${s}, #cetak ${s} *`).join(",") + `{${aturan}}`;
     }).join("\n");
@@ -808,7 +810,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
     panel.innerHTML = `
       <div class="table-responsive">
         <table class="table table-sm mb-2" style="max-width:650px">
-          <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th></tr></thead>
+          <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th><th>Line spacing</th></tr></thead>
           <tbody>${BAGIAN.map(([id, label, , def]) => `
             <tr>
               <td class="align-middle">${label}</td>
@@ -819,6 +821,8 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
                 <option value="normal">Normal</option>
                 <option value="bold">Tebal</option>
               </select></td>
+              <td><input type="number" min="0.8" max="3" step="0.1" class="form-control form-control-sm"
+                   data-id="${id}" data-k="spacing" placeholder="Bawaan"></td>              
             </tr>`).join("")}
           </tbody>
         </table>
