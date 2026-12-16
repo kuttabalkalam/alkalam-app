@@ -130,6 +130,15 @@ body, .page, .lembar {
 @media print {
   .wm img { opacity: 0.2; }
 }
+body > .wm:not(#x) {
+  display: flex !important;
+  position: fixed !important;
+  inset: 0 !important;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999 !important;
+  pointer-events: none;
+}
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -748,6 +757,96 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       }
     }
   });
+</script>
+  <script>
+(() => {
+  const KUNCI = "kuttab_font_rapor";
+  const BAGIAN = [
+    ["judul",     "Judul halaman",           ["h3.judul", "h3.judul-id"], 14],
+    ["ident",     "Nama / Kelas / NIS",      [".ident"], 12],
+    ["rapor",     "Tabel nilai & absensi",   [".page.rapor table.tabel"], 12],
+    ["catatan",   "Catatan nilai",           [".catatan-nilai"], 11],
+    ["lampiran",  "Tabel lampiran",          [".page.lampiran table.tabel"], 12],
+    ["mawas",     "Tabel & kesimpulan MAWAS", [".page.mawas table.tabel", ".page.mawas .kesimpulan"], 12],
+    ["identitas", "Identitas santri",        [".id-tabel"], 12],
+    ["ttd",       "Tanda tangan",            [".ttd", ".ttd-kepala", ".id-ttd"], 12]
+  ];
+
+  let nilai = {};
+  try { nilai = JSON.parse(localStorage.getItem(KUNCI)) || {}; } catch (e) {}
+
+  const gaya = document.createElement("style");
+  document.head.appendChild(gaya);
+
+  function terapkan() {
+    gaya.textContent = BAGIAN.map(([id, , sel]) => {
+      const v = nilai[id] || {};
+      let aturan = "";
+      const ukuran = Number(v.size);
+      if (ukuran >= 6 && ukuran <= 30) aturan += `font-size:${ukuran}px !important;`;
+      if (["normal", "bold"].includes(v.weight)) aturan += `font-weight:${v.weight} !important;`;
+      if (!aturan) return "";
+      return sel.map(s => `#cetak ${s}, #cetak ${s} *`).join(",") + `{${aturan}}`;
+    }).join("\n");
+    try { localStorage.setItem(KUNCI, JSON.stringify(nilai)); } catch (e) {}
+  }
+
+  function pasang() {
+    const cetakBtn = document.getElementById("cetakBtn");
+    if (!cetakBtn || document.getElementById("fontBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "fontBtn";
+    btn.type = "button";
+    btn.className = "btn btn-outline-secondary ml-1";
+    btn.innerHTML = '<i class="fas fa-font"></i> Atur Font';
+    cetakBtn.after(btn);
+
+    const panel = document.createElement("div");
+    panel.className = "border rounded p-3 mt-3 bg-white";
+    panel.style.display = "none";
+    panel.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-sm mb-2" style="max-width:650px">
+          <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th></tr></thead>
+          <tbody>${BAGIAN.map(([id, label, , def]) => `
+            <tr>
+              <td class="align-middle">${label}</td>
+              <td><input type="number" min="6" max="30" step="0.5" class="form-control form-control-sm"
+                   data-id="${id}" data-k="size" placeholder="${def}"></td>
+              <td><select class="form-control form-control-sm" data-id="${id}" data-k="weight">
+                <option value="">Bawaan</option>
+                <option value="normal">Normal</option>
+                <option value="bold">Tebal</option>
+              </select></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-danger">
+        <i class="fas fa-undo"></i> Kembalikan ke bawaan
+      </button>`;
+    cetakBtn.closest(".card-footer").appendChild(panel);
+
+    const isiForm = () => panel.querySelectorAll("[data-id]").forEach(el => {
+      el.value = (nilai[el.dataset.id] || {})[el.dataset.k] || "";
+    });
+    isiForm();
+
+    btn.onclick = () => panel.style.display = panel.style.display === "none" ? "block" : "none";
+    panel.addEventListener("input", e => {
+      const { id, k } = e.target.dataset;
+      if (!id) return;
+      (nilai[id] ||= {})[k] = e.target.value;
+      terapkan();
+    });
+    panel.querySelector("button").onclick = () => { nilai = {}; isiForm(); terapkan(); };
+  }
+
+  terapkan();
+  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
+  pasang();
+})();
 </script>
 </body>
 </html>
