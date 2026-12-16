@@ -22,7 +22,6 @@
   .btn-kuning:disabled { opacity: .5; }
   .bagian { font-weight: 700; color: var(--hitam); border-bottom: 1px solid #ddd; margin: 14px 0 10px; padding-bottom: 4px; }
   .biaya { background: #fff8e1; border: 1px solid var(--kuning); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
-  .honeypot { position: absolute; left: -9999px; }
   .wil-hint { font-size: 12px; color: #6c757d; margin-bottom: 6px; }
 </style>
 </head>
@@ -55,7 +54,9 @@
   <form id="formDaftar" class="card" novalidate>
     <div class="card-header">Formulir Pendaftaran</div>
     <div class="card-body">
-      <div class="honeypot"><input id="website" tabindex="-1" autocomplete="off"></div>
+      <div aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:0;overflow:hidden">
+        <label>Jangan isi kolom ini <input type="text" id="hp_web" name="hp_web" tabindex="-1" autocomplete="nope"></label>
+      </div>
 
       <div class="bagian">Data Santri</div>
       <div class="form-row">
@@ -236,11 +237,11 @@
         <input type="file" id="bukti" class="form-control-file" accept="image/jpeg,image/png,application/pdf" required>
       </div>
 
+      <div id="pesan" class="mb-2 text-danger font-weight-bold"></div>
       <button type="submit" class="btn btn-kuning btn-block mt-2" id="btnKirim">
         <i class="fas fa-paper-plane"></i> Kirim Pendaftaran
       </button>
       <div id="status" class="small text-muted mt-2"></div>
-      <div id="pesan" class="mt-2 text-danger font-weight-bold"></div>
     </div>
   </form>
 </div>
@@ -583,10 +584,21 @@
 
   $("formDaftar").addEventListener("submit", async e => {
     e.preventDefault();
-    if ($("website").value) return;
+
+    // Kolom jebakan: jika terisi (misalnya oleh autofill browser), kosongkan dan minta kirim ulang
+    if ($("hp_web").value) {
+      $("hp_web").value = "";
+      return pesan("Silakan tekan Kirim Pendaftaran sekali lagi.");
+    }
     pesan("");
 
-    if (!$("formDaftar").checkValidity()) { $("formDaftar").reportValidity(); return; }
+    // Hanya isian yang terlihat yang diperiksa, supaya pesan selalu muncul di layar
+    const salah = [...$("formDaftar").querySelectorAll(":invalid")].find(el => el.offsetParent !== null);
+    if (salah) {
+      salah.focus();
+      salah.reportValidity();
+      return pesan("Ada isian wajib yang belum lengkap atau tidak sesuai format. Periksa kolom bertanda *.");
+    }
 
     const nik = cleanNik($("nik").value);
     const nikAyah = cleanNik($("nik_ayah").value);
