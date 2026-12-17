@@ -29,6 +29,8 @@
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
 
   table.tabel { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+  /* Baris tidak boleh terbelah di tengah, supaya garis bawah setiap baris tetap tercetak di pergantian halaman */
+  table.tabel tr { break-inside: avoid; page-break-inside: avoid; }
   table.tabel th, table.tabel td { border: 1px solid #000; padding: 6px; vertical-align: middle; word-wrap: break-word; }
   table.tabel th { background: #fff; text-align: center; font-weight: bold; }
   table.tabel td.kel { font-weight: bold; text-align: center; }
@@ -648,7 +650,7 @@
         return peta;
       }
 
-      // ===== Cetak ke jendela baru. Margin dan kop disesuaikan dengan halaman rapor. =====
+      // ===== Cetak ke jendela baru. Margin halaman pertama 0 agar kop tetap di tepi atas. =====
       function cetakKe(idArea, judul, opsi) {
         const area = $(idArea);
         if (!area.querySelector(".page, .halaman")) {
@@ -673,7 +675,7 @@
 <style>
 ${css}
 @page { size: A4; margin: ${opsi.margin}; }
-${opsi.kopNaik ? ".page > .kop { margin-top: -14mm !important; }" : ""}
+@page :first { margin-top: 0; }
 html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 210mm !important; }
 .area-cetak { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; border: 0 !important; box-shadow: none !important; }
 .page { width: 210mm !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; background: transparent !important; page-break-after: always; }
@@ -690,7 +692,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         w.addEventListener("load", () => setTimeout(() => w.print(), opsi.tunda || 300));
       }
 
-      const OPSI_HALAMAN = { margin: "14mm 0 12mm", kopNaik: true, wm: true };
+      const OPSI_HALAMAN = { margin: "14mm 0 12mm", wm: true };
 
       // ===== TAB NILAI ANGKA =====
       async function tampilNilai() {
