@@ -151,7 +151,8 @@
         <div class="col-md-6 form-group"><label class="small mb-1">No. HP ayah (WhatsApp) *</label>
           <input id="hp_ayah" type="tel" class="form-control" maxlength="15" inputmode="numeric" placeholder="Contoh: 081234567890" data-digit required></div>
         <div class="col-md-6 form-group"><label class="small mb-1">Pekerjaan ayah *</label>
-          <select id="pekerjaan_ayah" class="form-control" required></select></div>
+          <select id="pekerjaan_ayah" class="form-control" required></select>
+          <input id="pekerjaan_ayah_lain" class="form-control mt-1 d-none" placeholder="Tulis pekerjaan ayah"></div>
         <div class="col-md-6 form-group"><label class="small mb-1">Penghasilan ayah *</label>
           <select id="penghasilan_ayah" class="form-control" required></select></div>
       </div>
@@ -165,7 +166,8 @@
         <div class="col-md-6 form-group"><label class="small mb-1">No. HP ibu (WhatsApp) *</label>
           <input id="hp_ibu" type="tel" class="form-control" maxlength="15" inputmode="numeric" placeholder="Contoh: 081234567890" data-digit required></div>
         <div class="col-md-6 form-group"><label class="small mb-1">Pekerjaan ibu *</label>
-          <select id="pekerjaan_ibu" class="form-control" required></select></div>
+          <select id="pekerjaan_ibu" class="form-control" required></select>
+          <input id="pekerjaan_ibu_lain" class="form-control mt-1 d-none" placeholder="Tulis pekerjaan ibu"></div>
         <div class="col-md-6 form-group"><label class="small mb-1">Penghasilan ibu *</label>
           <select id="penghasilan_ibu" class="form-control" required></select></div>
         <div class="col-md-12 form-group"><label class="small mb-1">Email orang tua *</label>
@@ -255,8 +257,10 @@
 
   const TIPE = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
   const MAKS = 2 * 1024 * 1024;
-  const PEKERJAAN = ["PNS / ASN","Karyawan Swasta","Wirausaha / Dagang","Pekerja Lepas / Freelance","Tidak Bekerja"];
+  const PEKERJAAN = ["PNS / ASN", "Karyawan Swasta", "Wirausaha / Dagang", "Pekerja Lepas / Freelance", "Pengajar/Dosen", "Dokter", "Tidak Bekerja"];
   const PENGHASILAN = ["Tidak Ada","s/d 3 juta","s/d 5 juta","s/d 10 juta","s/d 15 juta",">20 juta"];
+  const PEKERJAAN_LAIN = "Lainnya (isi text)";
+  const PEKERJAAN_LAIN_VAL = "__kerja";
 
   const DEF_PROV = "36";
   const DEF_KOTA = "3674";
@@ -312,6 +316,19 @@
   function isiSelect(id, list) {
     $(id).innerHTML = `<option value="">-- pilih --</option>` +
       list.map(x => `<option value="${x}">${x}</option>`).join("");
+  }
+
+  // Pekerjaan: daftar pilihan ditambah Lainnya, yang memunculkan kolom isian
+  function isiPekerjaan(id, list) {
+    $(id).innerHTML = `<option value="">-- pilih --</option>` +
+      list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("") +
+      `<option value="${PEKERJAAN_LAIN_VAL}">${PEKERJAAN_LAIN}</option>`;
+    $(id).onchange = () => $(id + "_lain").classList.toggle("d-none", $(id).value !== PEKERJAAN_LAIN_VAL);
+  }
+
+  function pekerjaanDari(id) {
+    const v = $(id).value;
+    return v === PEKERJAAN_LAIN_VAL ? val(id + "_lain") : v;
   }
 
   function cekBerkas(f) {
@@ -544,12 +561,12 @@
   function atursama() {
     const beda = $("sama").value === "tidak";
     $("kkBox").classList.toggle("d-none", !beda);
-    ["alamat_kk","rt_kk","rw_kk","kode_pos"].forEach(id => $(id).required = beda);
+    ["alamat_kk", "rt_kk", "rw_kk", "kode_pos"].forEach(id => $(id).required = beda);
   }
 
   async function init() {
-    isiSelect("pekerjaan_ayah", PEKERJAAN);
-    isiSelect("pekerjaan_ibu", [...PEKERJAAN, "Ibu Rumah Tangga"]);
+    isiPekerjaan("pekerjaan_ayah", PEKERJAAN);
+    isiPekerjaan("pekerjaan_ibu", [...PEKERJAAN, "Ibu Rumah Tangga"]);
     isiSelect("penghasilan_ayah", PENGHASILAN);
     isiSelect("penghasilan_ibu", PENGHASILAN);
     $("sama").onchange = atursama;
@@ -608,6 +625,11 @@
 
     const anakKe = $("anak_ke_sel").value === LAIN ? val("anak_ke_lain") : $("anak_ke_sel").value;
     if (!/^\d{1,2}$/.test(anakKe) || Number(anakKe) < 1) return pesan("Isi urutan anak ke-berapa dengan angka, minimal 1.");
+
+    const pekerjaanAyah = pekerjaanDari("pekerjaan_ayah");
+    const pekerjaanIbu = pekerjaanDari("pekerjaan_ibu");
+    if (!pekerjaanAyah) return pesan("Tulis pekerjaan ayah pada kolom Lainnya.");
+    if (!pekerjaanIbu) return pesan("Tulis pekerjaan ibu pada kolom Lainnya.");
 
     const hpIbu = normHp($("hp_ibu").value);
     const hpAyah = normHp($("hp_ayah").value);
@@ -676,12 +698,12 @@
           nama_ayah: $("nama_ayah").value,
           nik_ayah: nikAyah,
           hp_ayah: hpAyah,
-          pekerjaan_ayah: $("pekerjaan_ayah").value,
+          pekerjaan_ayah: pekerjaanAyah,
           penghasilan_ayah: $("penghasilan_ayah").value,
           nama_ibu: $("nama_ibu").value,
           nik_ibu: nikIbu,
           hp_ibu: hpIbu,
-          pekerjaan_ibu: $("pekerjaan_ibu").value,
+          pekerjaan_ibu: pekerjaanIbu,
           penghasilan_ibu: $("penghasilan_ibu").value,
           wali_nama: upper(val("wali_nama")) || null,
           wali_alamat: val("wali_alamat") || null,
