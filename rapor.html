@@ -146,6 +146,12 @@
       widows: 2;
     }
   }
+  .aspek-item, .desk-item { position: relative; }
+  .aspek-item { padding-left: 42px; margin-top: 4px; }
+  .aspek-no { position: absolute; left: 18px; }
+  .desk-item { padding-left: 20px; }
+  .desk-item + .desk-item { margin-top: 8px; }
+  .desk-no { position: absolute; left: 0; }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -327,31 +333,28 @@
         STRUKTUR.forEach(g => {
           const baris = [];
           g.mapel.forEach(m => {
-            if (m.anak) {
-              const subs = [];
-              m.anak.forEach(a => (aspekByKode[a.kode] || []).forEach(asp => {
-                const isi = (d[asp.id] || "").trim();
-                if (isi) subs.push({ nama: asp.nama, isi });
-              }));
-              if (!subs.length) return;
-              baris.push({ label: m.label + ":", isi: "", cls: "r-top", sub: false });
-              subs.forEach((x, i) => baris.push({
-                label: (i + 1) + ". " + x.nama, isi: x.isi, sub: true,
-                cls: i === subs.length - 1 ? "r-bot" : "r-mid"
-              }));
+            const items = [];
+            const kodeList = m.anak ? m.anak.map(a => a.kode) : [m.kode];
+            kodeList.forEach(kode => (aspekByKode[kode] || []).forEach(asp => {
+              const isi = (d[asp.id] || "").trim();
+              if (isi) items.push({ nama: asp.nama, isi });
+            }));
+            if (!items.length) return;
+
+            if (m.anak || items.length > 1) {
+              const daftar = items.map((x, i) =>
+                `<div class="aspek-item"><span class="aspek-no">${i + 1})</span>${esc(x.nama)}</div>`).join("");
+              const desk = items.map((x, i) =>
+                `<div class="desk-item"><span class="desk-no">${i + 1})</span>${esc(x.isi)}</div>`).join("");
+              baris.push({ label: `<div>${esc(m.label)}</div>${daftar}`, isi: desk });
             } else {
-              (aspekByKode[m.kode] || []).forEach(asp => {
-                const isi = (d[asp.id] || "").trim();
-                if (isi) baris.push({ label: m.label, isi, sub: false, cls: "r-solo" });
-              });
+              baris.push({ label: esc(m.label), isi: esc(items[0].isi) });
             }
           });
 
-          if (!baris.length) return;
           body += baris.map((r, i) => {
             const kel = i === 0 ? `<td rowspan="${baris.length}" class="kel">${esc(g.kelompok)}</td>` : "";
-            return `<tr>${kel}<td class="${r.cls}${r.sub ? " sub" : ""}">${esc(r.label)}</td>` +
-              `<td class="isi ${r.cls}">${esc(r.isi)}</td></tr>`;
+            return `<tr>${kel}<td>${r.label}</td><td class="isi">${r.isi}</td></tr>`;
           }).join("");
         });
 
