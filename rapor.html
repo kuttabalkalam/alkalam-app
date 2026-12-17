@@ -28,34 +28,26 @@
 
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
 
-  /* Model border "separate": setiap sel menggambar garis kanan dan bawahnya sendiri.
-     Garis tetap tercetak di pergantian halaman, berbeda dengan border-collapse. */
-  table.tabel {
-    width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
-    font-size: 12px; border-top: 1px solid #000; border-left: 1px solid #000;
-  }
+  table.tabel { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
   /* Baris tidak terpotong di tengah. Baris yang memuat sel kelompok (rowspan) dibebaskan agar grup bisa terbagi halaman */
   table.tabel tr:not(:has(td[rowspan])) { break-inside: avoid; page-break-inside: avoid; }
-  table.tabel th, table.tabel td {
-    border-right: 1px solid #000; border-bottom: 1px solid #000;
-    padding: 6px; vertical-align: middle; word-wrap: break-word;
-  }
+  table.tabel th, table.tabel td { border: 1px solid #000; padding: 6px; vertical-align: middle; word-wrap: break-word; }
   table.tabel th { background: #fff; text-align: center; font-weight: bold; }
   table.tabel td.kel { font-weight: bold; text-align: center; }
   table.tabel td.c { text-align: center; }
   table.tabel td.sub { padding-left: 18px; }
   table.tabel td.isi { text-align: justify; line-height: 1.5; white-space: pre-line; padding: 6px 8px; }
 
-  /* Garis antar-mapel dalam satu kotak: judul dan sub-komponen tidak dipisahkan garis */
+  /* Border per kotak mata pelajaran (judul + sub) */
   table.tabel td.r-top { border-bottom: none; }
-  table.tabel td.r-mid { border-bottom: none; }
-  table.tabel td.r-bot { border-bottom: 1px solid #000; }
+  table.tabel td.r-mid { border-top: none; border-bottom: none; }
+  table.tabel td.r-bot { border-top: none; }
 
   .catatan-nilai { margin-top: 3mm; font-size: 11px; font-style: italic; color: #333; }
   .absen { margin-top: 4mm; }
   .absen p { text-align: center; margin: 0 0 2mm; font-weight: bold; }
-  table.tabel.kecil { border-collapse: collapse; border: 0; margin: 0 auto; width: auto; font-size: 12px; }
-  table.tabel.kecil th, table.tabel.kecil td { border: 1px solid #000; padding: 3px 14px; font-size: 12px; }
+  table.kecil { margin: 0 auto; width: auto; font-size: 12px; }
+  table.kecil th, table.kecil td { border: 1px solid #000; padding: 3px 14px; font-size: 12px; }
 
   .kesimpulan { margin-top: 5mm; font-size: 12px; line-height: 1.7; }
 
@@ -1080,40 +1072,6 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       bukaTab("nilai");
     }
   });
-</script>
-<script>
-(() => {
-  const gaya = document.createElement("style");
-  gaya.textContent = `
-    table.tabel > thead.garis-ulang { display: table-header-group; }
-    table.tabel > tfoot.garis-ulang { display: table-footer-group; }
-    table.tabel > .garis-ulang tr { break-inside: avoid; }
-    table.tabel > .garis-ulang td {
-      height: 0 !important; padding: 0 !important;
-      font-size: 0 !important; line-height: 0 !important;
-      border: 0 !important;
-    }
-    table.tabel > thead.garis-ulang td { border-bottom: 1px solid #000 !important; }
-    table.tabel > tfoot.garis-ulang td { border-top: 1px solid #000 !important; }
-  `;
-  document.head.appendChild(gaya);
-
-  function pasang() {
-    document.querySelectorAll("#cetak table.tabel:not(.kecil)").forEach(t => {
-      if (t.querySelector(".garis-ulang")) return;
-      const kolom = t.querySelectorAll("colgroup col").length;
-      if (!kolom) return;
-      [t.createTHead(), t.createTFoot()].forEach(bagian => {
-        bagian.className = "garis-ulang";
-        const sel = bagian.insertRow().insertCell();
-        sel.colSpan = kolom;
-      });
-    });
-  }
-
-  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
-  pasang();
-})();
 </script>
 </body>
 </html>
