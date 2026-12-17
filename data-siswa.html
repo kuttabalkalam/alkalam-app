@@ -32,10 +32,6 @@
 <script>
   const esc = KUTTAB.esc;
   const sb = KUTTAB.sb;
-  const SB_URL = "https://epynlmuqxumuwcjsrnsz.supabase.co";
-
-  // false = tombol kirim form wali lewat WhatsApp disembunyikan
-  const TAMPILKAN_KIRIM_WALI = false;
 
   const TINGKAT = [
     ["0", "Kuttab Awal 1"], ["1", "Kuttab Awal 2"], ["2", "Kuttab Awal 3"],
@@ -207,7 +203,7 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return { ok: false, pesan: "Sesi login habis. Muat ulang halaman." };
 
-      const r = await fetch(SB_URL + "/functions/v1/kirim-wa", {
+      const r = await fetch(KUTTAB.SB_URL + "/functions/v1/kirim-wa", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify(body)
@@ -765,66 +761,6 @@
         w.addEventListener("load", () => setTimeout(() => w.print(), 300));
       }
 
-      // ===== FORM WALI: status dan kirim (kirim disembunyikan jika TAMPILKAN_KIRIM_WALI = false) =====
-      function aksiWali(s) {
-        const st = s.form_wali_status || "Belum";
-        const badge = st === "Sudah diisi"
-          ? '<span class="badge badge-success">Sudah diisi</span>'
-          : st === "Dikirim"
-            ? '<span class="badge badge-info">Dikirim</span>'
-            : '<span class="badge badge-warning">Belum</span>';
-        const tombol = [];
-        if (admin && TAMPILKAN_KIRIM_WALI) {
-          tombol.push(`<button class="btn btn-sm btn-outline-success" data-kirimwali="${s.id}">
-            <i class="fab fa-whatsapp"></i> ${st === "Belum" ? "Kirim" : "Kirim ulang"} form wali</button>`);
-        }
-        return `<div class="mb-1">${badge}</div>${tombol.join("")}`;
-      }
-
-      async function kirimFormWali(s) {
-        const r = await Swal.fire({
-          title: "Kirim form wali?",
-          html: `
-            <p class="small text-left">Pesan dikirim ke ayah dan ibu ${esc(s.nama_lengkap)}. Cukup salah satu yang mengisi.
-              Tautan sebelumnya tidak berlaku lagi.</p>
-            <label class="small mb-1">Batas pengisian (sebelum interview)</label>
-            <input id="swBatasWali" type="date" class="swal2-input" min="${tanggalWib(0)}" value="${tanggalWib(1)}">`,
-          showCancelButton: true,
-          confirmButtonText: "Kirim",
-          cancelButtonText: "Batal",
-          confirmButtonColor: "#1a1a1a",
-          preConfirm: () => {
-            const v = document.getElementById("swBatasWali").value;
-            if (!v) { Swal.showValidationMessage("Pilih batas pengisian."); return false; }
-            return v;
-          }
-        });
-        if (!r.isConfirmed) return;
-
-        try {
-          const { data: { session } } = await sb.auth.getSession();
-          if (!session) return peringatan("Sesi login habis. Muat ulang halaman.");
-
-          const res = await fetch(SB_URL + "/functions/v1/kirim-wa-wali", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-            body: JSON.stringify({ santri_id: s.id, batas: r.value })
-          });
-          const j = await res.json().catch(() => ({}));
-          if (!res.ok) return peringatan(j.error || ("Server membalas HTTP " + res.status));
-
-          if (j.terkirim > 0 && !(j.gagal && j.gagal.length)) {
-            toast("Form wali terkirim ke " + j.terkirim + " nomor.");
-          } else {
-            peringatan("WhatsApp belum terkirim: " + (j.gagal || []).join(", ") +
-              ". Tautan tetap berlaku dan bisa dibagikan manual: " + (j.link || "-"));
-          }
-        } catch (e) {
-          peringatan("Gagal menghubungi server: " + e.message);
-        }
-        loadCalon();
-      }
-
       // ===== TA TUJUAN CALON (sebelum diterima) =====
       async function ubahTa(s, taDaftar) {
         const r = await Swal.fire({
@@ -896,7 +832,7 @@
       async function loadCalon() {
         const [calon, peng, tp] = await Promise.all([
           sb.from("santri")
-            .select("id, nama_lengkap, nik, tingkat_masuk, tahun_ajaran_masuk, jenis_pendaftaran, bukti_bayar_path, tahap_calon, jadwal_interview, batas_pelunasan, hp_ayah, hp_ibu, wa_diumumkan_at, created_at, form_wali_status, form_wali_batas, form_wali_isi_at")
+            .select("id, nama_lengkap, nik, tingkat_masuk, tahun_ajaran_masuk, jenis_pendaftaran, bukti_bayar_path, tahap_calon, jadwal_interview, batas_pelunasan, hp_ayah, hp_ibu, wa_diumumkan_at, created_at")
             .eq("status", "Calon Santri").order("created_at"),
           sb.from("pengaturan").select("nilai").eq("kunci", "tingkat_tertinggi_dibuka").maybeSingle(),
           sb.rpc("tahun_pendaftaran")
@@ -936,7 +872,7 @@
           <p class="text-muted small mb-2">Periksa data dan bukti bayar. Atur TA tujuan, jadwal interview, lalu terima setelah interview.</p>
           <div class="tabel-wrap mb-4">
             <table class="table table-sm table-bordered bg-white">
-              <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>TA tujuan</th><th>Bukti</th><th>Tahap</th><th>Jadwal</th><th>Form wali</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>No</th><th>Nama</th><th>Jenis</th><th>TA tujuan</th><th>Bukti</th><th>Tahap</th><th>Jadwal</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${belum.length ? belum.map((s, i) => `<tr>
                   <td>${i + 1}</td>
@@ -946,7 +882,6 @@
                   <td>${bukti(s)}</td>
                   <td><span class="badge badge-${BADGE[s.tahap_calon] || "secondary"}">${esc(s.tahap_calon)}</span></td>
                   <td>${esc(s.jadwal_interview || "-")}</td>
-                  <td>${aksiWali(s)}</td>
                   <td class="text-nowrap">
                     <button class="btn btn-sm btn-outline-secondary" data-detail="${s.id}"><i class="fas fa-eye"></i> Detail</button>
                     ${s.jadwal_interview ? `<button class="btn btn-sm btn-outline-dark ml-1" data-cetak="${s.id}"><i class="fas fa-print"></i> Cetak</button>` : ""}
@@ -955,7 +890,7 @@
                       <button class="btn btn-sm btn-outline-dark ml-1" data-jadwal="${s.id}"><i class="fas fa-calendar"></i> Jadwal</button>
                       ${s.tahap_calon === "Terjadwal" ? `<button class="btn btn-sm btn-kuning ml-1" data-terima="${s.id}"><i class="fas fa-user-check"></i> Terima</button>` : ""}`}
                   </td>
-                </tr>`).join("") : '<tr><td colspan="9" class="text-muted">Belum ada calon.</td></tr>'}
+                </tr>`).join("") : '<tr><td colspan="8" class="text-muted">Belum ada calon.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -976,7 +911,7 @@
             <table class="table table-sm table-bordered bg-white">
               <thead><tr>
                 ${admin ? '<th><input type="checkbox" id="cAll"></th>' : ""}
-                <th>No</th><th>Nama</th><th>Jenjang</th><th>TA tujuan</th><th>Batas pelunasan</th><th>Status WA</th><th>Form wali</th><th>Aksi</th>
+                <th>No</th><th>Nama</th><th>Jenjang</th><th>TA tujuan</th><th>Batas pelunasan</th><th>Status WA</th><th>Aksi</th>
               </tr></thead>
               <tbody>
                 ${diterima.length ? diterima.map((s, i) => {
@@ -991,7 +926,6 @@
                     <td>${esc(s.tahun_ajaran_masuk)}${bisa ? ' <span class="badge badge-success">berjalan</span>' : ' <span class="badge badge-secondary">menunggu TA aktif</span>'}</td>
                     <td>${tglIndoSingkat(s.batas_pelunasan)}</td>
                     <td>${statusWa(s)}</td>
-                    <td>${aksiWali(s)}</td>
                     <td class="text-nowrap">
                       <button class="btn btn-sm btn-outline-secondary" data-detail="${s.id}"><i class="fas fa-eye"></i> Detail</button>
                       ${bisaUbahJenjang ? `<button class="btn btn-sm btn-outline-secondary ml-1" data-jenjang="${s.id}"><i class="fas fa-level-up-alt"></i> Ubah jenjang</button>` : ""}
@@ -1002,7 +936,7 @@
                         </button>` : (admin ? '<small class="text-danger ml-1">No. HP kosong</small>' : "")}
                     </td>
                   </tr>`;
-                }).join("") : '<tr><td colspan="9" class="text-muted">Belum ada calon yang diterima.</td></tr>'}
+                }).join("") : '<tr><td colspan="8" class="text-muted">Belum ada calon yang diterima.</td></tr>'}
               </tbody>
             </table>
           </div>`;
@@ -1026,7 +960,6 @@
 
         p.querySelectorAll("[data-detail]").forEach(b => b.onclick = () => lihatDetail(Number(b.dataset.detail)));
         p.querySelectorAll("[data-cetak]").forEach(b => b.onclick = () => cetakLengkap(Number(b.dataset.cetak)));
-        p.querySelectorAll("[data-kirimwali]").forEach(b => b.onclick = () => kirimFormWali(byId[Number(b.dataset.kirimwali)]));
 
         if (admin) {
           document.getElementById("cAll").onchange = e => {
