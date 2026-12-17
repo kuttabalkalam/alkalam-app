@@ -49,12 +49,12 @@
 
   .kesimpulan { margin-top: 5mm; font-size: 12px; line-height: 1.7; }
 
-  /* Tanda tangan rapor dan lampiran: tanggal di atas Guru Kelas, Orang Tua dan Guru Kelas sejajar */
+  /* Tanda tangan rapor dan lampiran */
   .ttd { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; margin-top: 10mm; }
   .ttd > div { text-align: center; }
   .ttd .tgl { margin-bottom: 4mm; }
 
-  /* Tanda tangan MAWAS: orang tua dan kepala sejajar, masing-masing setengah lebar */
+  /* Tanda tangan MAWAS */
   .ttd-kepala { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; margin-top: 10mm; font-size: 12px; }
   .ttd-kepala > div { text-align: center; }
   .ttd-kepala .tgl { margin-bottom: 4mm; }
@@ -76,21 +76,29 @@
   /* ===== Label nama ===== */
   .lembar-pratinjau { background: #dfe7ef; padding: 12px; overflow-x: auto; border-radius: 6px; }
   .halaman {
-    width: 210mm; height: 297mm; margin: 0 auto 14px; padding: 3.3mm 0 0 2.8mm;
+    position: relative; width: 210mm; height: 297mm; margin: 0 auto 14px; padding: 3.3mm 0 0 2.8mm;
     box-sizing: border-box; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow: hidden;
   }
+  .kolom-kiri { display: flex; flex-direction: column; gap: 8px; width: 450px; }
   .lb-label {
-    width: 450px; height: 150px; margin: 0 0 8px 0; box-sizing: border-box;
+    width: 450px; height: 150px; box-sizing: border-box;
     background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
-  .halaman > .lb-label:last-child { margin-bottom: 0; }
-      .lb-nama {
+  /* Label putar di sisi kanan: kotak 150 x 450 px, isi diputar 90 derajat */
+  .lb-rot { position: absolute; width: 150px; height: 450px; }
+  .lb-rot .lb-label { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: translate(150px, 0) rotate(90deg); }
+  .rs1 { left: 124mm; top: 3.3mm; }
+  .rs2 { left: 124mm; top: calc(3.3mm + 450px + 8px); }
+  .rs3 { left: calc(124mm + 150px + 8px); top: 3.3mm; }
+  .rs4 { left: calc(124mm + 150px + 8px); top: calc(3.3mm + 450px + 8px); }
+
+  .lb-nama {
     font-family: 'Cinzel', serif; font-weight: 700;
     line-height: 1.15; letter-spacing: .04em; white-space: nowrap;
     padding: 0 .08em;
     background-image: linear-gradient(100deg,
-      #c98f1c 0%, #e0b028 25%, #f1bd2b 42%, #f2c34a 55%,
-      #d69b25 75%, #e0b028 100%);
+      #c98f1c 0%, #e8b636 25%, #fbe08a 42%, #f2c34a 55%,
+      #d69b25 75%, #e8b636 100%);
     background-size: 240% 100%;
     background-position: 0% 50%;
     -webkit-background-clip: text; background-clip: text;
@@ -122,6 +130,7 @@
   @page { size: A4; margin: 0; }
   @media print {
     .wm img { opacity: 0.2; }
+    .lb-nama { animation: none; background-position: 40% 50%; filter: none; }
     html, body { width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     body > *:not(#cetak):not(.wm) { display: none !important; }
     #cetak {
@@ -137,9 +146,6 @@
     .halaman { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
     .halaman:last-child { break-after: auto; page-break-after: auto; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  }
-  @media print {
-    .lb-nama { animation: none; background-position: 40% 50%; filter: none; }
   }
 </style>
 </head>
@@ -160,7 +166,8 @@
     render: async ({ sb, me, konten, gagal, esc }) => {
       const $ = id => document.getElementById(id);
       const admin = me.peran === "admin";
-      const PER_LABEL = 7;
+      const PER_LABEL = 11;
+      const KIRI = 7;
 
       const pesan = (t, tipe = "info") => {
         const el = $("pesan");
@@ -233,7 +240,7 @@
         </div>`;
       }
 
-      // Tanda tangan MAWAS: orang tua di kiri dan kepala kuttab di kanan, sejajar seperti rapor
+      // Tanda tangan MAWAS: orang tua di kiri dan kepala kuttab di kanan
       function htmlTtdKepala(ctx) {
         return `<div class="ttd-kepala">
           <div>
@@ -485,6 +492,10 @@
       let rombelList = [];
       let identitasIds = [];
 
+      // Label: daftar santri aktif, dan pilihan per santri
+      let labelData = [];          // { id, nama, kelas, rombelId }
+      let labelPilih = new Set();  // id santri yang dipilih
+
       // ===== Kerangka halaman: dua tab, Rapor dan Label Nama =====
       konten.innerHTML = `
         <ul class="nav nav-tabs tabs-kuttab mb-3">
@@ -552,18 +563,29 @@
         <div id="pLabel" style="display:none">
           <div class="card card-outline card-warning"><div class="card-body">
             <div class="form-row align-items-end">
-              <div class="col-md-6 mb-2">
-                <label class="small mb-1">Kelas</label>
+              <div class="col-md-4 mb-2">
+                <label class="small mb-1">Filter kelas</label>
                 <select id="lbKelas" class="form-control"></select>
               </div>
-              <div class="col-md-6 mb-2 text-md-right">
-                <button class="btn btn-kuning" id="lbTampil"><i class="fas fa-search"></i> Tampilkan</button>
-                <button class="btn btn-hitam ml-1" id="lbCetak"><i class="fas fa-print"></i> Cetak</button>
+              <div class="col-md-5 mb-2">
+                <label class="small mb-1">Cari nama</label>
+                <input id="lbCari" class="form-control" placeholder="ketik sebagian nama">
+              </div>
+              <div class="col-md-3 mb-2 text-md-right">
+                <button class="btn btn-outline-dark btn-sm" id="lbSemua">Pilih yang tampil</button>
+                <button class="btn btn-outline-dark btn-sm" id="lbKosong">Kosongkan</button>
               </div>
             </div>
-            <p class="small text-muted mb-0" id="lbInfo"></p>
+            <div style="max-height:260px;overflow:auto;border:1px solid #dee2e6;border-radius:4px">
+              <table class="table table-sm mb-0"><tbody id="lbDaftar"></tbody></table>
+            </div>
+            <div class="d-flex align-items-center mt-2">
+              <span class="small text-muted mr-auto" id="lbInfo"></span>
+              <button class="btn btn-kuning" id="lbTampil"><i class="fas fa-search"></i> Tampilkan</button>
+              <button class="btn btn-hitam ml-1" id="lbCetak"><i class="fas fa-print"></i> Cetak</button>
+            </div>
           </div></div>
-          <div class="lembar-pratinjau" id="lbPratinjau"></div>
+          <div class="lembar-pratinjau" id="lbPratinjau"><div id="cetakLabel"></div></div>
         </div>`;
 
       $("taSel").innerHTML = taList.map(t =>
@@ -587,7 +609,8 @@
 
         rombelList = data || [];
         $("rombelSel").innerHTML = rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
-        isiLabelKelas();
+        isiFilterKelasLabel();
+        await muatDaftarLabel();
 
         if (!rombelList.length) pesan("Belum ada kelas di tahun ajaran ini.", "info");
         else pesan("");
@@ -673,36 +696,82 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         $("identitasUlang").onchange = ulangPratinjau;
       }
 
-      // ===== Label nama: satu nama per kotak 450 x 150 px, 7 kotak per halaman A4 =====
-      function isiLabelKelas() {
-        $("lbKelas").innerHTML = `<option value="semua">Semua santri aktif (seluruh kelas)</option>` +
+      // ===== Label nama: pilih santri satu per satu, tata letak 11 label per halaman A4 =====
+      function isiFilterKelasLabel() {
+        $("lbKelas").innerHTML = `<option value="semua">Semua kelas</option>` +
           rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
       }
 
-      async function ambilNamaLabel(pilih) {
+      async function muatDaftarLabel() {
         const taId = Number($("taSel").value);
-        let q = sb.from("keanggotaan_rombel")
-          .select("santri:santri_id(nama_lengkap, status)")
+        const { data, error } = await sb.from("keanggotaan_rombel")
+          .select("rombel_id, santri:santri_id(id, nama_lengkap, status)")
           .eq("tahun_ajaran_id", taId);
-        if (pilih !== "semua") q = q.eq("rombel_id", Number(pilih));
+        if (error) return gagal(error);
 
-        const { data, error } = await q;
-        if (error) { gagal(error); return null; }
-
-        return (data || [])
-          .map(x => x.santri)
-          .filter(s => s && s.status === "Aktif")
-          .map(s => s.nama_lengkap)
-          .sort((a, b) => a.localeCompare(b));
+        const namaRombel = Object.fromEntries(rombelList.map(r => [r.id, r.nama]));
+        const peta = new Map();
+        (data || []).forEach(x => {
+          const s = x.santri;
+          if (!s || s.status !== "Aktif" || peta.has(s.id)) return;
+          peta.set(s.id, {
+            id: s.id, nama: s.nama_lengkap,
+            kelas: namaRombel[x.rombel_id] || "-", rombelId: x.rombel_id
+          });
+        });
+        labelData = [...peta.values()].sort((a, b) => a.nama.localeCompare(b.nama));
+        labelPilih = new Set();
+        renderDaftarLabel();
       }
 
+      // Daftar sesuai filter kelas dan pencarian nama
+      function daftarTampilLabel() {
+        const kelas = $("lbKelas").value;
+        const cari = $("lbCari").value.trim().toLowerCase();
+        return labelData.filter(x =>
+          (kelas === "semua" || String(x.rombelId) === kelas) &&
+          (!cari || x.nama.toLowerCase().includes(cari)));
+      }
+
+      function infoLabelPilih() {
+        $("lbInfo").textContent = labelPilih.size + " santri dipilih dari " + labelData.length + " santri aktif.";
+      }
+
+      function renderDaftarLabel() {
+        const tampil = daftarTampilLabel();
+        $("lbDaftar").innerHTML = tampil.map(x => `<tr>
+            <td style="width:36px"><input type="checkbox" data-sid="${x.id}" ${labelPilih.has(x.id) ? "checked" : ""}></td>
+            <td>${esc(x.nama)}</td>
+            <td class="small text-muted">${esc(x.kelas)}</td>
+          </tr>`).join("") ||
+          `<tr><td class="text-muted p-2">Tidak ada santri yang cocok.</td></tr>`;
+        infoLabelPilih();
+      }
+
+      $("lbDaftar").onchange = e => {
+        const id = Number(e.target.dataset.sid);
+        if (!id) return;
+        if (e.target.checked) labelPilih.add(id); else labelPilih.delete(id);
+        infoLabelPilih();
+      };
+      $("lbKelas").onchange = renderDaftarLabel;
+      $("lbCari").oninput = renderDaftarLabel;
+      $("lbSemua").onclick = () => { daftarTampilLabel().forEach(x => labelPilih.add(x.id)); renderDaftarLabel(); };
+      $("lbKosong").onclick = () => { labelPilih.clear(); renderDaftarLabel(); };
+
+      // Setiap halaman A4: 7 label mendatar di kiri, 4 label diputar di kanan (2 kolom x 2 baris)
       function bangunLabel(list) {
         const halaman = [];
+        const kotak = n => `<span class="lb-nama">${esc(n.toUpperCase())}</span>`;
         for (let i = 0; i < list.length; i += PER_LABEL) {
           const bagian = list.slice(i, i + PER_LABEL);
-          halaman.push(`<div class="halaman">${bagian.map(n =>
-            `<div class="lb-label"><span class="lb-nama">${esc(n.toUpperCase())}</span></div>`
-          ).join("")}</div>`);
+          const kiri = bagian.slice(0, KIRI);
+          const kanan = bagian.slice(KIRI);
+          const kolomKiri = `<div class="kolom-kiri">${kiri.map(n =>
+            `<div class="lb-label">${kotak(n)}</div>`).join("")}</div>`;
+          const putar = kanan.map((n, k) =>
+            `<div class="lb-rot rs${k + 1}"><div class="lb-label">${kotak(n)}</div></div>`).join("");
+          halaman.push(`<div class="halaman">${kolomKiri}${putar}</div>`);
         }
         return halaman.join("");
       }
@@ -720,24 +789,22 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         });
       }
 
-      async function tampilLabel() {
-        const list = await ambilNamaLabel($("lbKelas").value);
-        if (!list) return;
-
+      function tampilLabel() {
+        const list = labelData.filter(x => labelPilih.has(x.id)).map(x => x.nama);
         if (!list.length) {
-          $("lbPratinjau").innerHTML = "";
-          $("lbInfo").textContent = "Tidak ada santri aktif pada pilihan ini.";
-          return;
+          $("cetakLabel").innerHTML = "";
+          return ($("lbInfo").textContent = "Pilih minimal satu santri.");
         }
 
-        $("lbPratinjau").innerHTML = bangunLabel(list);
+        $("cetakLabel").innerHTML = bangunLabel(list);
         sesuaikanHuruf();
-        const jumlahHal = Math.ceil(list.length / PER_LABEL);
-        $("lbInfo").textContent = list.length + " nama, " + jumlahHal + " halaman A4 (" + PER_LABEL + " label per halaman).";
+        $("lbInfo").textContent = list.length + " nama dipilih, " + Math.ceil(list.length / PER_LABEL) +
+          " halaman A4 (" + PER_LABEL + " label per halaman). Jika mengubah ukuran di Atur Font, tekan Tampilkan lagi.";
       }
 
+      // Cetak label dibuka di jendela baru dengan id sendiri (cetakLabel), tidak memakai id cetak milik rapor
       function cetakLabel() {
-        const html = $("lbPratinjau").innerHTML;
+        const html = $("cetakLabel").innerHTML;
         if (!html) return ($("lbInfo").textContent = "Tampilkan label terlebih dahulu.");
 
         const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
@@ -754,7 +821,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
 <style>${css}</style>
 </head>
 <body>
-<div id="cetak">${html}</div>
+<div id="cetakLabel">${html}</div>
 </body>
 </html>`);
         w.document.close();
@@ -886,6 +953,118 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       }
     }
   });
+</script>
+
+<script>
+// ===== Atur Font: ukuran, ketebalan, dan line spacing untuk rapor dan label nama =====
+(() => {
+  const KUNCI = "kuttab_font_rapor";
+
+  // root: wrapper yang dipakai saat cetak. Rapor memakai #cetak, label memakai #cetakLabel.
+  const BAGIAN = [
+    { id: "judul",     label: "Judul halaman",            root: "#cetak",      sel: ["h3.judul", "h3.judul-id"],                     def: 14, min: 6, max: 30 },
+    { id: "ident",     label: "Nama / Kelas / NIS",       root: "#cetak",      sel: [".ident"],                                      def: 12, min: 6, max: 30 },
+    { id: "rapor",     label: "Tabel nilai",              root: "#cetak",      sel: [".page.rapor table.tabel:not(.kecil)"],         def: 12, min: 6, max: 30 },
+    { id: "absen",     label: "Tabel absensi",            root: "#cetak",      sel: [".page.rapor .absen"],                          def: 12, min: 6, max: 30 },
+    { id: "catatan",   label: "Catatan nilai",            root: "#cetak",      sel: [".catatan-nilai"],                              def: 11, min: 6, max: 30 },
+    { id: "lampiran",  label: "Lampiran: mapel & header", root: "#cetak",      sel: [".page.lampiran table.tabel :is(th, td:not(.isi))"], def: 12, min: 6, max: 30 },
+    { id: "deskripsi", label: "Lampiran: isi deskripsi",  root: "#cetak",      sel: [".page.lampiran table.tabel td.isi"],           def: 12, min: 6, max: 30 },
+    { id: "mawas",     label: "Tabel & kesimpulan MAWAS", root: "#cetak",      sel: [".page.mawas table.tabel", ".page.mawas .kesimpulan"], def: 12, min: 6, max: 30 },
+    { id: "identitas", label: "Identitas santri",         root: "#cetak",      sel: [".id-tabel"],                                   def: 12, min: 6, max: 30 },
+    { id: "ttd",       label: "Tanda tangan",             root: "#cetak",      sel: [".ttd", ".ttd-kepala", ".id-ttd"],              def: 12, min: 6, max: 30 },
+    { id: "label",     label: "Label: nama santri",       root: "#cetakLabel", sel: [".lb-nama"],                                    def: "otomatis", min: 6, max: 60 }
+  ];
+
+  let nilai = {};
+  try { nilai = JSON.parse(localStorage.getItem(KUNCI)) || {}; } catch (e) {}
+
+  const gaya = document.createElement("style");
+  document.head.appendChild(gaya);
+
+  function terapkan() {
+    gaya.textContent = BAGIAN.map(b => {
+      const v = nilai[b.id] || {};
+      let aturan = "";
+
+      const ukuran = Number(v.size);
+      if (ukuran >= b.min && ukuran <= b.max) aturan += `font-size:${ukuran}px !important;`;
+
+      if (["normal", "bold"].includes(v.weight)) aturan += `font-weight:${v.weight} !important;`;
+
+      const spasi = Number(v.spacing);
+      if (spasi >= 0.8 && spasi <= 3) aturan += `line-height:${spasi} !important;`;
+
+      if (!aturan) return "";
+      return b.sel.map(s => `${b.root} ${s}, ${b.root} ${s} *`).join(",") + `{${aturan}}`;
+    }).join("\n");
+    try { localStorage.setItem(KUNCI, JSON.stringify(nilai)); } catch (e) {}
+  }
+
+  function pasang() {
+    const cetakBtn = document.getElementById("cetakBtn");
+    if (!cetakBtn || document.getElementById("fontBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "fontBtn";
+    btn.type = "button";
+    btn.className = "btn btn-outline-secondary ml-1";
+    btn.innerHTML = '<i class="fas fa-font"></i> Atur Font';
+    cetakBtn.after(btn);
+
+    const panel = document.createElement("div");
+    panel.className = "border rounded p-3 mt-3 bg-white";
+    panel.style.display = "none";
+    panel.innerHTML = `
+      <div class="table-responsive">
+        <table class="table table-sm mb-2" style="max-width:820px">
+          <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th><th>Line spacing</th></tr></thead>
+          <tbody>${BAGIAN.map(b => `
+            <tr>
+              <td class="align-middle">${b.label}</td>
+              <td><input type="number" min="${b.min}" max="${b.max}" step="0.5" class="form-control form-control-sm"
+                   data-id="${b.id}" data-k="size" placeholder="${b.def}"></td>
+              <td><select class="form-control form-control-sm" data-id="${b.id}" data-k="weight">
+                <option value="">Bawaan</option>
+                <option value="normal">Normal</option>
+                <option value="bold">Tebal</option>
+              </select></td>
+              <td><input type="number" min="0.8" max="3" step="0.1" class="form-control form-control-sm"
+                   data-id="${b.id}" data-k="spacing" placeholder="Bawaan"></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-muted mb-2">Ukuran label kosong berarti otomatis menyesuaikan kotak. Isi angka untuk ukuran tetap.</p>
+      <button type="button" class="btn btn-sm btn-outline-danger">
+        <i class="fas fa-undo"></i> Kembalikan ke bawaan
+      </button>`;
+    cetakBtn.closest(".card-footer").appendChild(panel);
+
+    const isiForm = () => panel.querySelectorAll("[data-id]").forEach(el => {
+      el.value = (nilai[el.dataset.id] || {})[el.dataset.k] || "";
+    });
+    isiForm();
+
+    btn.onclick = () => panel.style.display = panel.style.display === "none" ? "block" : "none";
+    panel.addEventListener("input", e => {
+      const { id, k } = e.target.dataset;
+      if (!id) return;
+      (nilai[id] ||= {})[k] = e.target.value;
+      terapkan();
+    });
+    panel.addEventListener("change", e => {
+      const { id, k } = e.target.dataset;
+      if (!id) return;
+      (nilai[id] ||= {})[k] = e.target.value;
+      terapkan();
+    });
+    panel.querySelector("button").onclick = () => { nilai = {}; isiForm(); terapkan(); };
+  }
+
+  terapkan();
+  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
+  pasang();
+})();
 </script>
 </body>
 </html>
