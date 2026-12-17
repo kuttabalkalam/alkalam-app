@@ -122,6 +122,30 @@
     .halaman:last-child { break-after: auto; page-break-after: auto; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   }
+  @media print {
+    .page {
+      --margin-atas: 15mm;
+      --margin-bawah: 15mm;
+      padding-top: var(--margin-atas) !important;
+      padding-bottom: var(--margin-bawah) !important;
+      box-sizing: border-box !important;
+      overflow: visible !important;
+      -webkit-box-decoration-break: clone !important;
+      box-decoration-break: clone !important;
+    }
+    .page > .kop {
+      margin-top: calc(-1 * var(--margin-atas)) !important;
+    }
+    .page.lampiran table.tabel tr,
+    .page.lampiran table.tabel td.isi {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+    }
+    .page.lampiran table.tabel td.isi {
+      orphans: 2;
+      widows: 2;
+    }
+  }
 </style>
 </head>
 <body class="hold-transition sidebar-mini">
@@ -681,7 +705,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         w.addEventListener("load", () => setTimeout(() => w.print(), opsi.tunda || 300));
       }
 
-      const OPSI_HALAMAN = { margin: "14mm 0 12mm", wm: true };
+      const OPSI_HALAMAN = { margin: "0", wm: true };
 
       // ===== TAB NILAI ANGKA =====
       async function tampilNilai() {
@@ -1091,7 +1115,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
   document.head.appendChild(gaya);
 
   function pasang() {
-    document.querySelectorAll("#cetak table.tabel:not(.kecil)").forEach(t => {
+    document.querySelectorAll(".area-cetak table.tabel:not(.kecil)").forEach(t => {
       if (t.querySelector(".garis-ulang")) return;
       const kolom = t.querySelectorAll("colgroup col").length;
       if (!kolom) return;
