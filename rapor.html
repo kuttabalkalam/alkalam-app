@@ -1081,5 +1081,39 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
     }
   });
 </script>
+<script>
+(() => {
+  const gaya = document.createElement("style");
+  gaya.textContent = `
+    table.tabel > thead.garis-ulang { display: table-header-group; }
+    table.tabel > tfoot.garis-ulang { display: table-footer-group; }
+    table.tabel > .garis-ulang tr { break-inside: avoid; }
+    table.tabel > .garis-ulang td {
+      height: 0 !important; padding: 0 !important;
+      font-size: 0 !important; line-height: 0 !important;
+      border: 0 !important;
+    }
+    table.tabel > thead.garis-ulang td { border-bottom: 1px solid #000 !important; }
+    table.tabel > tfoot.garis-ulang td { border-top: 1px solid #000 !important; }
+  `;
+  document.head.appendChild(gaya);
+
+  function pasang() {
+    document.querySelectorAll("#cetak table.tabel:not(.kecil)").forEach(t => {
+      if (t.querySelector(".garis-ulang")) return;
+      const kolom = t.querySelectorAll("colgroup col").length;
+      if (!kolom) return;
+      [t.createTHead(), t.createTFoot()].forEach(bagian => {
+        bagian.className = "garis-ulang";
+        const sel = bagian.insertRow().insertCell();
+        sel.colSpan = kolom;
+      });
+    });
+  }
+
+  new MutationObserver(pasang).observe(document.body, { childList: true, subtree: true });
+  pasang();
+})();
+</script>
 </body>
 </html>
