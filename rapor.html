@@ -94,21 +94,15 @@
   .rs3 { left: calc(124mm + 150px + 8px); top: 3.3mm; }
   .rs4 { left: calc(124mm + 150px + 8px); top: calc(3.3mm + 450px + 8px); }
 
-  .lb-nama {
+    .lb-nama {
     font-family: 'Cinzel', serif; font-weight: 700;
     line-height: 1.15; letter-spacing: .04em; white-space: nowrap;
     padding: 0 .08em;
-    background-image: linear-gradient(100deg, #FFD54F 0%, #FFA726 30%, #D97719 60%, #9E5310 100%);
-    background-size: 140% 100%;
-    background-position: 20% 50%;
+    background-image: linear-gradient(100deg, #FFD54F 0%, #FFA726 35%, #D97719 70%, #9E5310 100%);
+    background-size: 100% 100%;
+    background-position: 0 0;
     -webkit-background-clip: text; background-clip: text;
     color: transparent; -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 3px rgba(255,213,79,.35));
-    animation: lb-kilau 4s ease-in-out infinite;
-  }
-  @keyframes lb-kilau {
-    0%   { background-position: 20% 50%; }
-    100% { background-position: 80% 50%; }
   }
 
   /* ===== Watermark logo di tengah setiap halaman cetak ===== */
@@ -126,7 +120,6 @@
   @page { size: A4; margin: 0; }
   @media print {
     .wm img { opacity: 0.2; }
-    .lb-nama { animation: none; background-size: 100% 100%; background-position: 50% 50%; filter: none; }
     html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
     .page { background: transparent !important; box-shadow: none !important; }
     .halaman { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
