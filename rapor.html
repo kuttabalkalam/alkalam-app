@@ -236,3 +236,850 @@
             <div class="tgl">Tangerang Selatan, ${tglIndo(ctx.tanggal)}</div>
             <div>Kepala Kuttab Al Kalam<br><br><br><br><b><u>${esc(ctx.kepalaLabel || "........................")}</u></b></div>
           </div>
+        </div>`;
+      }
+
+      function htmlRapor(s, ctx, nilaiMap, absenMap) {
+        const n = nilaiMap[s.id] || {};
+        const ab = absenMap[s.id];
+        const semLabel = ctx.sem.nomor === 1 ? "GANJIL" : "GENAP";
+        const nilaiList = [];
+        const ambil = kode => { const v = n[kode]; if (v != null) nilaiList.push(Number(v)); return v; };
+        const rows = [];
+
+        STRUKTUR.forEach(g => {
+          const baris = [];
+          g.mapel.forEach(m => {
+            if (m.anak) {
+              baris.push({ label: m.label, cls: "r-top", kode: null, sub: false });
+              m.anak.forEach((a, i) => baris.push({
+                label: a.label, kode: a.kode, sub: true,
+                cls: i === m.anak.length - 1 ? "r-bot" : "r-mid"
+              }));
+            } else {
+              baris.push({ label: m.label, kode: m.kode, sub: false, cls: "r-solo" });
+            }
+          });
+
+          baris.forEach((r, i) => {
+            const kel = i === 0 ? `<td rowspan="${baris.length}" class="kel">${esc(g.kelompok)}</td>` : "";
+            let angka = "", huruf = "";
+            if (r.kode) {
+              const f = nilaiTeks(ambil(r.kode));
+              angka = f.a; huruf = f.t;
+            }
+            rows.push(`<tr>${kel}<td class="${r.cls}${r.sub ? " sub" : ""}">${esc(r.label)}</td>` +
+              `<td class="c ${r.cls}">${angka}</td><td class="c ${r.cls}">${huruf}</td></tr>`);
+          });
+        });
+
+        const rata = nilaiList.length ? nilaiList.reduce((a, b) => a + b, 0) / nilaiList.length : null;
+        const fr = nilaiTeks(rata);
+        const absen = k => ab ? ab[k] : "-";
+
+        return `<section class="page rapor">
+          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
+          <div class="isi">
+            <h3 class="judul">RAPOR SEMESTER ${semLabel}<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+            ${htmlIdentitas(s, ctx)}
+            <table class="tabel">
+              <colgroup><col style="width:22%"><col style="width:34%"><col style="width:15%"><col style="width:29%"></colgroup>
+              <tr><th colspan="2" rowspan="2">MATA PELAJARAN</th><th colspan="2">PENILAIAN</th></tr>
+              <tr><th>ANGKA</th><th>HURUF</th></tr>
+              ${rows.join("")}
+              <tr><td colspan="2" class="c"><b>Nilai rata-rata</b></td><td class="c"><b>${fr.a}</b></td><td class="c"><b>${fr.t}</b></td></tr>
+            </table>
+            <div class="catatan-nilai">Nilai tertinggi yang dapat diperoleh adalah 9,0.</div>
+            <div class="absen">
+              <p>Ketidakhadiran/Absensi</p>
+              <table class="tabel kecil">
+                <tr><th>No</th><th>Alasan</th><th>Hari</th></tr>
+                <tr><td class="c">1</td><td>Sakit</td><td class="c">${absen("sakit")}</td></tr>
+                <tr><td class="c">2</td><td>Izin</td><td class="c">${absen("izin")}</td></tr>
+                <tr><td class="c">3</td><td>Tanpa Uzur Syar'i</td><td class="c">${absen("tanpa_uzur")}</td></tr>
+              </table>
+            </div>
+            ${htmlTtd(ctx)}
+          </div>
+        </section>`;
+      }
+
+      function htmlLampiran(s, ctx, deskMap, aspekByKode) {
+        const d = deskMap[s.id] || {};
+        let body = "";
+
+        STRUKTUR.forEach(g => {
+          const baris = [];
+          g.mapel.forEach(m => {
+            if (m.anak) {
+              const subs = [];
+              m.anak.forEach(a => (aspekByKode[a.kode] || []).forEach(asp => {
+                const isi = (d[asp.id] || "").trim();
+                if (isi) subs.push({ nama: asp.nama, isi });
+              }));
+              if (!subs.length) return;
+              baris.push({ label: m.label + ":", isi: "", cls: "r-top", sub: false });
+              subs.forEach((x, i) => baris.push({
+                label: (i + 1) + ". " + x.nama, isi: x.isi, sub: true,
+                cls: i === subs.length - 1 ? "r-bot" : "r-mid"
+              }));
+            } else {
+              (aspekByKode[m.kode] || []).forEach(asp => {
+                const isi = (d[asp.id] || "").trim();
+                if (isi) baris.push({ label: m.label, isi, sub: false, cls: "r-solo" });
+              });
+            }
+          });
+
+          if (!baris.length) return;
+          body += baris.map((r, i) => {
+            const kel = i === 0 ? `<td rowspan="${baris.length}" class="kel">${esc(g.kelompok)}</td>` : "";
+            return `<tr>${kel}<td class="${r.cls}${r.sub ? " sub" : ""}">${esc(r.label)}</td>` +
+              `<td class="isi ${r.cls}">${esc(r.isi)}</td></tr>`;
+          }).join("");
+        });
+
+        if (!body) body = `<tr><td colspan="3" class="c">Belum ada deskripsi untuk santri ini.</td></tr>`;
+
+        return `<section class="page lampiran">
+          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
+          <div class="isi">
+            <h3 class="judul">LAMPIRAN DESKRIPSI CAPAIAN<br>SEMESTER GANJIL TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+            ${htmlIdentitas(s, ctx)}
+            <table class="tabel">
+              <colgroup><col style="width:20%"><col style="width:30%"><col style="width:50%"></colgroup>
+              <tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>
+              ${body}
+            </table>
+            ${htmlTtd(ctx)}
+          </div>
+        </section>`;
+      }
+
+      // Kehadiran orang tua dalam MAWAS. Persentase dihitung dari seluruh sesi di semester.
+      function htmlMawas(s, ctx, sesi, hadirMap) {
+        const h = hadirMap[s.id] || {};
+        const total = sesi.length;
+        let a = 0, b = 0;
+        const baris = sesi.map((x, i) => {
+          const r = h[x.id] || {};
+          if (r.ayah) a++;
+          if (r.bunda) b++;
+          return `<tr>
+            <td class="c">${i + 1}</td>
+            <td class="c">${tglIndo(x.tanggal)}</td>
+            <td>${esc(x.tema)}</td>
+            <td>${esc(x.pemateri)}</td>
+            <td class="c">${r.ayah ? "✓" : "-"}</td>
+            <td class="c">${r.bunda ? "✓" : "-"}</td>
+          </tr>`;
+        }).join("");
+
+        const pa = total ? Math.round(a * 100 / total) : 0;
+        const pb = total ? Math.round(b * 100 / total) : 0;
+
+        return `<section class="page mawas">
+          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
+          <div class="isi">
+            <h3 class="judul">KEHADIRAN ORANG TUA DALAM KEGIATAN MAWAS<br>(MAJELIS ILMU WALI SANTRI)<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+            ${htmlIdentitas(s, ctx)}
+            <table class="tabel">
+              <colgroup><col style="width:7%"><col style="width:17%"><col style="width:36%"><col style="width:24%"><col style="width:8%"><col style="width:8%"></colgroup>
+              <tr><th>No</th><th>Tanggal</th><th>Judul / Tema Kajian</th><th>Pemateri</th><th>Ayah</th><th>Bunda</th></tr>
+              ${baris || `<tr><td colspan="6" class="c">Belum ada kegiatan MAWAS pada semester ini.</td></tr>`}
+            </table>
+            <div class="kesimpulan">
+              <b>Kesimpulan kehadiran:</b><br>
+              Ayah: <b>${pa}%</b> (${a} dari ${total} kegiatan)<br>
+              Ibu/Bunda: <b>${pb}%</b> (${b} dari ${total} kegiatan)
+            </div>
+            ${htmlTtdKepala(ctx)}
+          </div>
+        </section>`;
+      }
+
+      // Identitas santri: data dari database. Kolom yang belum diisi dibiarkan kosong, tanpa strip.
+      function htmlIdentitasSantri(s, ctx) {
+        const jk = s.jenis_kelamin === "L" ? "Laki-laki" : s.jenis_kelamin === "P" ? "Perempuan" : "-";
+        const alamat = [
+          s.alamat,
+          s.alamat_dom_rt ? "RT " + s.alamat_dom_rt : "",
+          s.alamat_dom_rw ? "RW " + s.alamat_dom_rw : "",
+          s.alamat_dom_desa, s.alamat_dom_kecamatan, s.alamat_dom_kodepos
+        ].filter(Boolean).join(", ");
+        const ttl = [s.tempat_lahir, s.tanggal_lahir ? tglIndo(s.tanggal_lahir) : ""].filter(Boolean).join(", ");
+        const tglMasuk = s.tanggal_aktif || s.tanggal_diterima;
+
+        const isi = (no, label, nilai) =>
+          `<tr><td class="no">${no}</td><td class="lbl">${esc(label)}</td><td class="colon">:</td><td class="val">${teksAman(nilai)}</td></tr>`;
+        const isiKosong = (no, label, nilai) =>
+          `<tr><td class="no">${no}</td><td class="lbl">${esc(label)}</td><td class="colon">:</td><td class="val">${teksKosong(nilai)}</td></tr>`;
+        const judul = (no, label) =>
+          `<tr><td class="no">${no}</td><td class="lbl" colspan="3">${esc(label)}</td></tr>`;
+        const sisip = (label, nilai) =>
+          `<tr><td></td><td class="lbl sisip">${esc(label)}</td><td class="colon">:</td><td class="val">${teksAman(nilai)}</td></tr>`;
+        const sisipKosong = (label, nilai) =>
+          `<tr><td></td><td class="lbl sisip">${esc(label)}</td><td class="colon">:</td><td class="val">${teksKosong(nilai)}</td></tr>`;
+
+        return `<section class="page identitas">
+          <div class="isi">
+            <h3 class="judul-id">IDENTITAS SANTRI KUTTAB AL KALAM</h3>
+            <table class="id-tabel">
+              ${isi(1, "Nama Santri", s.nama_lengkap)}
+              ${isi(2, "Nomor Induk Santri", s.nis)}
+              ${isi(3, "Tempat, Tanggal Lahir", ttl)}
+              ${isi(4, "Agama", s.agama)}
+              ${isi(5, "Jenis Kelamin", jk)}
+              ${isiKosong(6, "Anak ke", s.anak_ke)}
+              ${isiKosong(7, "Status dalam keluarga", s.status_dalam_keluarga)}
+              ${isi(8, "Alamat Santri", alamat)}
+              ${isi(9, "Nomor Telepon", s.hp_orang_tua)}
+              ${judul(10, "Diterima di sekolah ini")}
+              ${sisip("Di kelas", ctx.rombel.nama)}
+              ${sisip("Pada tanggal", tglMasuk ? tglIndo(tglMasuk) : "-")}
+              ${sisip("Semester", ctx.sem.nomor === 1 ? "Ganjil" : "Genap")}
+              ${isiKosong(11, "Sekolah Asal", s.sekolah_asal)}
+              ${judul(12, "Nama Orang Tua")}
+              ${sisip("a. Ayah", s.nama_ayah)}
+              ${sisip("b. Ibu", s.nama_ibu)}
+              ${judul(13, "Pekerjaan Orang Tua")}
+              ${sisip("a. Ayah", s.pekerjaan_ayah)}
+              ${sisip("b. Ibu", s.pekerjaan_ibu)}
+              ${judul(14, "Wali Santri")}
+              ${sisipKosong("Nama", s.wali_nama)}
+              ${sisipKosong("Alamat", s.wali_alamat)}
+              ${sisipKosong("Nomor Telepon", s.wali_telp)}
+              ${sisipKosong("Pekerjaan", s.wali_pekerjaan)}
+            </table>
+            <div class="id-bawah">
+              <div class="id-foto"></div>
+              <div class="id-ttd">
+                <div style="margin-bottom:4mm;">Tangerang Selatan, ${tglIndo(ctx.tanggal)}</div>
+                <div>Kepala Kuttab Al Kalam</div>
+                <div style="height:18mm;"></div>
+                <div><b><u>${esc(ctx.kepalaLabel || "........................")}</u></b></div>
+              </div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      // ===== Data dasar =====
+      const [tas, sems] = await Promise.all([
+        sb.from("tahun_ajaran").select("id, kode, aktif").order("kode"),
+        sb.from("semester").select("id, nomor, aktif, tahun_ajaran_id").order("nomor")
+      ]);
+      if (tas.error) return gagal(tas.error);
+      if (sems.error) return gagal(sems.error);
+
+      const taList = tas.data || [];
+      const semList = sems.data || [];
+      let rombelList = [];
+      let identitasIds = [];
+      let labelData = [];
+      let labelPilih = new Set();
+
+      // ===== Kerangka halaman =====
+      konten.innerHTML = `
+        <div class="card card-outline card-warning">
+          <div class="card-body">
+            <div class="row">
+              <div class="col-6 col-md-3">
+                <div class="form-group"><label class="small mb-1">Tahun ajaran</label>
+                  <select id="taSel" class="form-control"></select></div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="form-group"><label class="small mb-1">Semester</label>
+                  <select id="semSel" class="form-control"></select></div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="form-group"><label class="small mb-1">Kelas</label>
+                  <select id="rombelSel" class="form-control"></select></div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="form-group"><label class="small mb-1">Tanggal surat</label>
+                  <input type="date" id="tanggal" class="form-control"></div>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center">
+              <button class="btn btn-outline-secondary btn-sm" id="btnFont" type="button"><i class="fas fa-font"></i> Atur Font</button>
+              <span id="pesan" class="small ml-2"></span>
+            </div>
+            <div id="panelFont" class="border rounded p-3 mt-3 bg-white" style="display:none"></div>
+          </div>
+        </div>
+
+        <ul class="nav nav-tabs tabs-kuttab mb-3">
+          <li class="nav-item"><a class="nav-link active" href="#" data-tab="nilai">Nilai Angka</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="deskripsi">Deskripsi</a></li>
+          ${admin ? '<li class="nav-item"><a class="nav-link" href="#" data-tab="identitas">Identitas</a></li>' : ""}
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="mawas">MAWAS</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="label">Label Nama</a></li>
+        </ul>
+
+        <div class="pane" id="pane-nilai">
+          <div class="card card-outline card-info mb-3"><div class="card-body d-flex flex-wrap align-items-center">
+            <button class="btn btn-kuning" id="btnNilaiTampil"><i class="fas fa-search"></i> Tampilkan</button>
+            <button class="btn btn-hitam ml-1" id="btnNilaiCetak"><i class="fas fa-print"></i> Cetak</button>
+            <span class="small text-muted ml-2" id="info-nilai"></span>
+          </div></div>
+          <div class="pratinjau area-cetak" id="pv-nilai">${pesanKosong("Pilih kelas dan semester, lalu klik Tampilkan.")}</div>
+        </div>
+
+        <div class="pane" id="pane-deskripsi" style="display:none">
+          <div class="card card-outline card-info mb-3"><div class="card-body d-flex flex-wrap align-items-center">
+            <button class="btn btn-kuning" id="btnDeskTampil"><i class="fas fa-search"></i> Tampilkan</button>
+            <button class="btn btn-hitam ml-1" id="btnDeskCetak"><i class="fas fa-print"></i> Cetak</button>
+            <span class="small text-muted ml-2" id="info-desk"></span>
+          </div></div>
+          <div class="pratinjau area-cetak" id="pv-desk">${pesanKosong("Pilih kelas dan semester ganjil, lalu klik Tampilkan.")}</div>
+        </div>
+
+        ${admin ? `
+        <div class="pane" id="pane-identitas" style="display:none">
+          <div class="card card-outline card-info mb-3"><div class="card-body">
+            <div class="d-flex flex-wrap align-items-center">
+              <button class="btn btn-kuning" id="btnIdTampil"><i class="fas fa-search"></i> Tampilkan</button>
+              <button class="btn btn-hitam ml-1" id="btnIdCetak"><i class="fas fa-print"></i> Cetak</button>
+              <span class="small text-muted ml-2" id="info-identitas"></span>
+            </div>
+            <div class="custom-control custom-checkbox mt-2">
+              <input class="custom-control-input" type="checkbox" id="idUlang">
+              <label class="custom-control-label" for="idUlang">Cetak ulang identitas untuk semua santri (abaikan status sudah dicetak)</label>
+            </div>
+          </div></div>
+          <div class="pratinjau area-cetak" id="pv-identitas">${pesanKosong("Pilih kelas, lalu klik Tampilkan.")}</div>
+        </div>` : ""}
+
+        <div class="pane" id="pane-mawas" style="display:none">
+          <div class="card card-outline card-info mb-3"><div class="card-body d-flex flex-wrap align-items-center">
+            <button class="btn btn-kuning" id="btnMawasTampil"><i class="fas fa-search"></i> Tampilkan</button>
+            <button class="btn btn-hitam ml-1" id="btnMawasCetak"><i class="fas fa-print"></i> Cetak</button>
+            <span class="small text-muted ml-2" id="info-mawas"></span>
+          </div></div>
+          <div class="pratinjau area-cetak" id="pv-mawas">${pesanKosong("Pilih kelas dan semester, lalu klik Tampilkan.")}</div>
+        </div>
+
+        <div class="pane" id="pane-label" style="display:none">
+          <div class="card card-outline card-warning"><div class="card-body">
+            <div class="form-row align-items-end">
+              <div class="col-md-4 mb-2">
+                <label class="small mb-1">Filter kelas</label>
+                <select id="lbKelas" class="form-control"></select>
+              </div>
+              <div class="col-md-5 mb-2">
+                <label class="small mb-1">Cari nama</label>
+                <input id="lbCari" class="form-control" placeholder="ketik sebagian nama">
+              </div>
+              <div class="col-md-3 mb-2 text-md-right">
+                <button class="btn btn-outline-dark btn-sm" id="lbSemua">Pilih yang tampil</button>
+                <button class="btn btn-outline-dark btn-sm" id="lbKosong">Kosongkan</button>
+              </div>
+            </div>
+            <div style="max-height:260px;overflow:auto;border:1px solid #dee2e6;border-radius:4px">
+              <table class="table table-sm mb-0"><tbody id="lbDaftar"></tbody></table>
+            </div>
+            <div class="d-flex align-items-center mt-2">
+              <span class="small text-muted mr-auto" id="lbInfo"></span>
+              <button class="btn btn-kuning" id="lbTampil"><i class="fas fa-search"></i> Tampilkan</button>
+              <button class="btn btn-hitam ml-1" id="lbCetak"><i class="fas fa-print"></i> Cetak</button>
+            </div>
+          </div></div>
+          <div class="lembar-pratinjau area-cetak" id="pv-label"></div>
+        </div>`;
+
+      $("taSel").innerHTML = taList.map(t =>
+        `<option value="${t.id}" ${t.aktif ? "selected" : ""}>${esc(t.kode)}${t.aktif ? " (aktif)" : ""}</option>`).join("");
+      $("tanggal").value = tglHariIni();
+
+      function bukaTab(k) {
+        konten.querySelectorAll("[data-tab]").forEach(a => a.classList.toggle("active", a.dataset.tab === k));
+        konten.querySelectorAll(".pane").forEach(p => p.style.display = p.id === "pane-" + k ? "" : "none");
+      }
+      konten.querySelectorAll("[data-tab]").forEach(a => a.onclick = e => {
+        e.preventDefault();
+        bukaTab(a.dataset.tab);
+      });
+
+      // ===== Pilihan aktif dan konteks surat =====
+      function pilihan() {
+        return {
+          ta: taList.find(t => t.id === Number($("taSel").value)),
+          sem: semList.find(s => s.id === Number($("semSel").value)),
+          rombel: rombelList.find(r => r.id === Number($("rombelSel").value)),
+          tanggal: $("tanggal").value || tglHariIni()
+        };
+      }
+
+      function validasi(p) {
+        if (!p.ta || !p.sem || !p.rombel) { pesan("Pilih tahun ajaran, semester, dan kelas.", "error"); return false; }
+        return true;
+      }
+
+      async function konteks(p) {
+        let waliLabel = "";
+        if (p.rombel.wali_kelas_id) {
+          const { data: w } = await sb.from("pegawai")
+            .select("nama_lengkap, gelar_belakang").eq("id", p.rombel.wali_kelas_id).maybeSingle();
+          if (w) waliLabel = w.nama_lengkap + (w.gelar_belakang ? ", " + w.gelar_belakang : "");
+        }
+        const { data: kep } = await sb.from("pegawai")
+          .select("nama_lengkap, gelar_belakang").eq("peran", "kepala").eq("status_aktif", true)
+          .order("id").limit(1).maybeSingle();
+        const kepalaLabel = kep ? kep.nama_lengkap + (kep.gelar_belakang ? ", " + kep.gelar_belakang : "") : "";
+        return { ...p, waliLabel, kepalaLabel };
+      }
+
+      async function santriKelas(p) {
+        const { data, error } = await sb.from("keanggotaan_rombel")
+          .select("santri:santri_id(id, nis, nama_lengkap)")
+          .eq("rombel_id", p.rombel.id).eq("tahun_ajaran_id", p.ta.id);
+        if (error) { gagal(error); return null; }
+        return (data || []).map(x => x.santri).filter(Boolean)
+          .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap));
+      }
+
+      async function muatKodeMapel() {
+        const { data, error } = await sb.from("mata_pelajaran").select("id, kode");
+        if (error) { gagal(error); return null; }
+        const peta = {};
+        (data || []).forEach(m => peta[m.id] = m.kode);
+        return peta;
+      }
+
+      // ===== Cetak ke jendela baru. Margin halaman pertama 0 agar kop tetap di tepi atas. =====
+      function cetakKe(idArea, judul, opsi) {
+        const area = $(idArea);
+        if (!area.querySelector(".page, .halaman")) {
+          pesan("Tampilkan terlebih dahulu sebelum mencetak.", "error");
+          return;
+        }
+        const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
+        const w = window.open("", "_blank");
+        if (!w) {
+          pesan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.", "error");
+          return;
+        }
+
+        w.document.open();
+        w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>${esc(judul)}</title>
+<base href="${location.href}">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+${css}
+@page { size: A4; margin: ${opsi.margin}; }
+@page :first { margin-top: 0; }
+html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 210mm !important; }
+.area-cetak { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; border: 0 !important; box-shadow: none !important; }
+.page { width: 210mm !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; background: transparent !important; page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
+</style>
+</head>
+<body>
+<div class="area-cetak">${area.innerHTML}</div>
+</body>
+</html>`);
+        if (opsi.wm) w.document.body.insertAdjacentHTML("afterbegin", '<div class="wm"><img src="logo.png" alt=""></div>');
+        w.document.close();
+        w.addEventListener("load", () => setTimeout(() => w.print(), opsi.tunda || 300));
+      }
+
+      const OPSI_HALAMAN = { margin: "14mm 0 12mm", wm: true };
+
+      // ===== TAB NILAI ANGKA =====
+      async function tampilNilai() {
+        const p = pilihan();
+        if (!validasi(p)) return;
+        const kr = await santriKelas(p);
+        if (!kr) return;
+        if (!kr.length) { $("pv-nilai").innerHTML = pesanKosong("Belum ada santri di kelas ini."); return; }
+
+        const ids = kr.map(s => s.id);
+        const kodeMapel = await muatKodeMapel();
+        if (!kodeMapel) return;
+
+        const [naRes, absRes] = await Promise.all([
+          sb.from("nilai_akhir").select("santri_id, mapel_id, nilai_rapor").eq("semester_id", p.sem.id).in("santri_id", ids),
+          sb.from("absensi_rapor").select("santri_id, sakit, izin, tanpa_uzur").eq("semester_id", p.sem.id).in("santri_id", ids)
+        ]);
+        if (naRes.error) return gagal(naRes.error);
+        if (absRes.error) return gagal(absRes.error);
+
+        const nilaiMap = {};
+        (naRes.data || []).forEach(r => { (nilaiMap[r.santri_id] ||= {})[kodeMapel[r.mapel_id]] = r.nilai_rapor; });
+        const absenMap = {};
+        (absRes.data || []).forEach(a => absenMap[a.santri_id] = a);
+
+        const ctx = await konteks(p);
+        $("pv-nilai").innerHTML = kr.map(s => htmlRapor(s, ctx, nilaiMap, absenMap)).join("");
+        $("info-nilai").textContent = kr.length + " santri.";
+        pesan("");
+      }
+
+      // ===== TAB DESKRIPSI =====
+      async function tampilDesk() {
+        const p = pilihan();
+        if (!validasi(p)) return;
+        if (p.sem.nomor !== 1) {
+          $("pv-desk").innerHTML = pesanKosong("Deskripsi rapor hanya tersedia untuk semester ganjil.");
+          return;
+        }
+        const kr = await santriKelas(p);
+        if (!kr) return;
+        if (!kr.length) { $("pv-desk").innerHTML = pesanKosong("Belum ada santri di kelas ini."); return; }
+
+        const ids = kr.map(s => s.id);
+        const kodeMapel = await muatKodeMapel();
+        if (!kodeMapel) return;
+
+        const [asp, desk] = await Promise.all([
+          sb.from("aspek_deskripsi").select("id, mapel_id, nama, urutan").eq("aktif", true).order("urutan"),
+          sb.from("deskripsi_rapor").select("santri_id, aspek_id, isi").eq("semester_id", p.sem.id).in("santri_id", ids)
+        ]);
+        if (asp.error) return gagal(asp.error);
+        if (desk.error) return gagal(desk.error);
+
+        const aspekByKode = {};
+        (asp.data || []).forEach(a => (aspekByKode[kodeMapel[a.mapel_id]] ||= []).push(a));
+        const deskMap = {};
+        (desk.data || []).forEach(d => (deskMap[d.santri_id] ||= {})[d.aspek_id] = d.isi);
+
+        const ctx = await konteks(p);
+        $("pv-desk").innerHTML = kr.map(s => htmlLampiran(s, ctx, deskMap, aspekByKode)).join("");
+        $("info-desk").textContent = kr.length + " santri.";
+        pesan("");
+      }
+
+      // ===== TAB IDENTITAS (admin) =====
+      async function tampilIdentitas() {
+        const p = pilihan();
+        if (!validasi(p)) return;
+        const kr = await santriKelas(p);
+        if (!kr) return;
+        if (!kr.length) { $("pv-identitas").innerHTML = pesanKosong("Belum ada santri di kelas ini."); return; }
+
+        const { data: dd, error } = await sb.from("santri").select(SANTRI_IDENT).in("id", kr.map(s => s.id));
+        if (error) return gagal(error);
+        const detail = Object.fromEntries((dd || []).map(x => [x.id, x]));
+
+        const ulang = $("idUlang").checked;
+        const ctx = await konteks(p);
+        identitasIds = [];
+        let html = "";
+        kr.forEach(s => {
+          const d = { ...s, ...(detail[s.id] || {}) };
+          if (ulang || !d.identitas_cetak_at) {
+            identitasIds.push(s.id);
+            html += htmlIdentitasSantri(d, ctx);
+          }
+        });
+
+        if (!identitasIds.length) {
+          $("pv-identitas").innerHTML = pesanKosong("Semua santri di kelas ini sudah pernah dicetak identitasnya. Centang cetak ulang untuk mencetak lagi.");
+          $("info-identitas").textContent = "";
+          return;
+        }
+        $("pv-identitas").innerHTML = html;
+        $("info-identitas").textContent = identitasIds.length + " identitas akan dicetak, " +
+          (kr.length - identitasIds.length) + " sudah pernah dicetak.";
+        pesan("");
+      }
+
+      async function cetakIdentitas() {
+        if (!$("pv-identitas").querySelector(".page")) return pesan("Tampilkan identitas terlebih dahulu.", "error");
+
+        if (identitasIds.length) {
+          const r = await Swal.fire({
+            icon: "question",
+            title: "Tandai identitas sebagai sudah dicetak?",
+            text: "Halaman identitas " + identitasIds.length + " santri akan ditandai sudah dicetak. " +
+              "Status ini langsung tersimpan walaupun cetakan dibatalkan.",
+            showCancelButton: true,
+            confirmButtonText: "Lanjutkan cetak",
+            cancelButtonText: "Batal",
+            confirmButtonColor: "#1a1a1a"
+          });
+          if (!r.isConfirmed) return;
+
+          const { error } = await sb.rpc("tandai_identitas_cetak", { p_ids: identitasIds });
+          if (error) return gagal(error);
+        }
+        cetakKe("pv-identitas", "Identitas Santri", OPSI_HALAMAN);
+      }
+
+      // ===== TAB MAWAS =====
+      async function tampilMawas() {
+        const p = pilihan();
+        if (!validasi(p)) return;
+        const kr = await santriKelas(p);
+        if (!kr) return;
+        if (!kr.length) { $("pv-mawas").innerHTML = pesanKosong("Belum ada santri di kelas ini."); return; }
+
+        const ids = kr.map(s => s.id);
+        const sesiRes = await sb.from("mawas_sesi").select("id, tanggal, tema, pemateri")
+          .eq("semester_id", p.sem.id).order("tanggal");
+        if (sesiRes.error) return gagal(sesiRes.error);
+        const sesiList = sesiRes.data || [];
+
+        const hadirMap = {};
+        if (sesiList.length) {
+          const hr = await sb.from("mawas_hadir").select("sesi_id, santri_id, ayah, bunda")
+            .in("sesi_id", sesiList.map(x => x.id)).in("santri_id", ids);
+          if (hr.error) return gagal(hr.error);
+          (hr.data || []).forEach(h => ((hadirMap[h.santri_id] ||= {})[h.sesi_id] = h));
+        }
+
+        const ctx = await konteks(p);
+        $("pv-mawas").innerHTML = kr.map(s => htmlMawas(s, ctx, sesiList, hadirMap)).join("");
+        $("info-mawas").textContent = kr.length + " santri, " + sesiList.length + " kegiatan MAWAS.";
+        pesan("");
+      }
+
+      // ===== Kelas dan semester =====
+      function isiSemester() {
+        const taId = Number($("taSel").value);
+        const ta = taList.find(t => t.id === taId);
+        const list = semList.filter(s => s.tahun_ajaran_id === taId);
+        $("semSel").innerHTML = list.map(s =>
+          `<option value="${s.id}">Semester ${s.nomor === 1 ? "Ganjil" : "Genap"}</option>`).join("");
+        const def = list.find(s => ta && ta.aktif && s.aktif) || list.find(s => s.nomor === 2) || list[0];
+        if (def) $("semSel").value = String(def.id);
+      }
+
+      async function muatRombel() {
+        const taId = Number($("taSel").value);
+        const { data, error } = await sb.from("rombel")
+          .select("id, nama, tingkat_kode, wali_kelas_id")
+          .eq("tahun_ajaran_id", taId).order("nama");
+        if (error) return gagal(error);
+
+        rombelList = data || [];
+        $("rombelSel").innerHTML = rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
+        $("lbKelas").innerHTML = `<option value="semua">Semua kelas</option>` +
+          rombelList.map(r => `<option value="${r.id}">${esc(r.nama)}</option>`).join("");
+        await muatDaftarLabel();
+
+        if (!rombelList.length) pesan("Belum ada kelas di tahun ajaran ini.", "info");
+        else pesan("");
+      }
+
+      $("taSel").onchange = async () => { isiSemester(); await muatRombel(); };
+
+      // ===== TAB LABEL NAMA =====
+      async function muatDaftarLabel() {
+        const taId = Number($("taSel").value);
+        const { data, error } = await sb.from("keanggotaan_rombel")
+          .select("rombel_id, santri:santri_id(id, nama_lengkap, status)")
+          .eq("tahun_ajaran_id", taId);
+        if (error) return gagal(error);
+
+        const namaRombel = Object.fromEntries(rombelList.map(r => [r.id, r.nama]));
+        const peta = new Map();
+        (data || []).forEach(x => {
+          const s = x.santri;
+          if (!s || s.status !== "Aktif" || peta.has(s.id)) return;
+          peta.set(s.id, { id: s.id, nama: s.nama_lengkap, kelas: namaRombel[x.rombel_id] || "-", rombelId: x.rombel_id });
+        });
+        labelData = [...peta.values()].sort((a, b) => a.nama.localeCompare(b.nama));
+        labelPilih = new Set();
+        renderDaftarLabel();
+      }
+
+      function daftarTampilLabel() {
+        const kelas = $("lbKelas").value;
+        const cari = $("lbCari").value.trim().toLowerCase();
+        return labelData.filter(x =>
+          (kelas === "semua" || String(x.rombelId) === kelas) &&
+          (!cari || x.nama.toLowerCase().includes(cari)));
+      }
+
+      function infoLabelPilih() {
+        $("lbInfo").textContent = labelPilih.size + " santri dipilih dari " + labelData.length + " santri aktif.";
+      }
+
+      function renderDaftarLabel() {
+        const tampil = daftarTampilLabel();
+        $("lbDaftar").innerHTML = tampil.map(x => `<tr>
+            <td style="width:36px"><input type="checkbox" data-sid="${x.id}" ${labelPilih.has(x.id) ? "checked" : ""}></td>
+            <td>${esc(x.nama)}</td>
+            <td class="small text-muted">${esc(x.kelas)}</td>
+          </tr>`).join("") ||
+          `<tr><td class="text-muted p-2">Tidak ada santri yang cocok.</td></tr>`;
+        infoLabelPilih();
+      }
+
+      $("lbDaftar").onchange = e => {
+        const id = Number(e.target.dataset.sid);
+        if (!id) return;
+        if (e.target.checked) labelPilih.add(id); else labelPilih.delete(id);
+        infoLabelPilih();
+      };
+      $("lbKelas").onchange = renderDaftarLabel;
+      $("lbCari").oninput = renderDaftarLabel;
+      $("lbSemua").onclick = () => { daftarTampilLabel().forEach(x => labelPilih.add(x.id)); renderDaftarLabel(); };
+      $("lbKosong").onclick = () => { labelPilih.clear(); renderDaftarLabel(); };
+
+      // Setiap halaman A4: 7 label mendatar di kiri, 4 label diputar di kanan (2 kolom x 2 baris)
+      function bangunLabel(list) {
+        const halaman = [];
+        const kotak = n => `<span class="lb-nama">${esc(n.toUpperCase())}</span>`;
+        for (let i = 0; i < list.length; i += PER_LABEL) {
+          const bagian = list.slice(i, i + PER_LABEL);
+          const kiri = bagian.slice(0, KIRI);
+          const kanan = bagian.slice(KIRI);
+          const kolomKiri = `<div class="kolom-kiri">${kiri.map(n =>
+            `<div class="lb-label">${kotak(n)}</div>`).join("")}</div>`;
+          const putar = kanan.map((n, k) =>
+            `<div class="lb-rot rs${k + 1}"><div class="lb-label">${kotak(n)}</div></div>`).join("");
+          halaman.push(`<div class="halaman">${kolomKiri}${putar}</div>`);
+        }
+        return halaman.join("");
+      }
+
+      // Ukuran huruf tiap label diperkecil sampai nama muat di dalam kotak
+      function sesuaikanHuruf() {
+        document.querySelectorAll("#pv-label .lb-label").forEach(lb => {
+          const span = lb.querySelector(".lb-nama");
+          if (!span) return;
+          let size = 44;
+          span.style.fontSize = size + "px";
+          while ((span.offsetWidth > lb.clientWidth - 40 || span.offsetHeight > lb.clientHeight - 24) && size > 10) {
+            size -= 1;
+            span.style.fontSize = size + "px";
+          }
+        });
+      }
+
+      function tampilLabel() {
+        const list = labelData.filter(x => labelPilih.has(x.id)).map(x => x.nama);
+        if (!list.length) {
+          $("pv-label").innerHTML = "";
+          return ($("lbInfo").textContent = "Pilih minimal satu santri.");
+        }
+        $("pv-label").innerHTML = bangunLabel(list);
+        sesuaikanHuruf();
+        $("lbInfo").textContent = list.length + " nama dipilih, " + Math.ceil(list.length / PER_LABEL) +
+          " halaman A4 (" + PER_LABEL + " label per halaman). Jika mengubah ukuran di Atur Font, tekan Tampilkan lagi.";
+      }
+
+      $("lbTampil").onclick = tampilLabel;
+      $("lbCetak").onclick = () => {
+        if (!$("pv-label").querySelector(".halaman")) return ($("lbInfo").textContent = "Tampilkan label terlebih dahulu.");
+        cetakKe("pv-label", "Label Nama", { margin: "0", wm: false, tunda: 500 });
+      };
+      document.fonts.ready.then(sesuaikanHuruf);
+
+      // ===== Tombol tiap tab =====
+      $("btnNilaiTampil").onclick = tampilNilai;
+      $("btnNilaiCetak").onclick = () => cetakKe("pv-nilai", "Rapor Nilai Angka", OPSI_HALAMAN);
+      $("btnDeskTampil").onclick = tampilDesk;
+      $("btnDeskCetak").onclick = () => cetakKe("pv-desk", "Lampiran Deskripsi", OPSI_HALAMAN);
+      $("btnMawasTampil").onclick = tampilMawas;
+      $("btnMawasCetak").onclick = () => cetakKe("pv-mawas", "Kehadiran MAWAS", OPSI_HALAMAN);
+      if (admin) {
+        $("btnIdTampil").onclick = tampilIdentitas;
+        $("btnIdCetak").onclick = cetakIdentitas;
+        $("idUlang").onchange = () => { if ($("pv-identitas").querySelector(".page")) tampilIdentitas(); };
+      }
+
+      // ===== Atur Font: berlaku untuk semua tab cetak dan label =====
+      const KUNCI_FONT = "kuttab_font_rapor";
+      const FONT_BAGIAN = [
+        { id: "judul",     label: "Judul halaman",            sel: ["h3.judul", "h3.judul-id"],                           def: 14, min: 6, max: 30 },
+        { id: "ident",     label: "Nama / Kelas / NIS",       sel: [".ident"],                                            def: 12, min: 6, max: 30 },
+        { id: "rapor",     label: "Tabel nilai",              sel: [".page.rapor table.tabel:not(.kecil)"],               def: 12, min: 6, max: 30 },
+        { id: "absen",     label: "Tabel absensi",            sel: [".page.rapor .absen"],                                def: 12, min: 6, max: 30 },
+        { id: "catatan",   label: "Catatan nilai",            sel: [".catatan-nilai"],                                    def: 11, min: 6, max: 30 },
+        { id: "lampiran",  label: "Lampiran: mapel & header", sel: [".page.lampiran table.tabel :is(th, td:not(.isi))"], def: 12, min: 6, max: 30 },
+        { id: "deskripsi", label: "Lampiran: isi deskripsi",  sel: [".page.lampiran table.tabel td.isi"],                 def: 12, min: 6, max: 30 },
+        { id: "mawas",     label: "Tabel & kesimpulan MAWAS", sel: [".page.mawas table.tabel", ".page.mawas .kesimpulan"], def: 12, min: 6, max: 30 },
+        { id: "identitas", label: "Identitas santri",         sel: [".id-tabel"],                                         def: 12, min: 6, max: 30 },
+        { id: "ttd",       label: "Tanda tangan",             sel: [".ttd", ".ttd-kepala", ".id-ttd"],                    def: 12, min: 6, max: 30 },
+        { id: "label",     label: "Label: nama santri",       sel: [".lb-nama"],                                          def: "otomatis", min: 6, max: 60 }
+      ];
+
+      let fontNilai = {};
+      try { fontNilai = JSON.parse(localStorage.getItem(KUNCI_FONT)) || {}; } catch (e) {}
+
+      const gayaFont = document.createElement("style");
+      document.head.appendChild(gayaFont);
+
+      function terapkanFont() {
+        gayaFont.textContent = FONT_BAGIAN.map(b => {
+          const v = fontNilai[b.id] || {};
+          let aturan = "";
+
+          const ukuran = Number(v.size);
+          if (ukuran >= b.min && ukuran <= b.max) aturan += `font-size:${ukuran}px !important;`;
+          if (["normal", "bold"].includes(v.weight)) aturan += `font-weight:${v.weight} !important;`;
+          const spasi = Number(v.spacing);
+          if (spasi >= 0.8 && spasi <= 3) aturan += `line-height:${spasi} !important;`;
+
+          if (!aturan) return "";
+          return b.sel.map(s => `.area-cetak ${s}, .area-cetak ${s} *`).join(",") + `{${aturan}}`;
+        }).join("\n");
+        try { localStorage.setItem(KUNCI_FONT, JSON.stringify(fontNilai)); } catch (e) {}
+      }
+
+      function pasangPanelFont() {
+        const panel = $("panelFont");
+        panel.innerHTML = `
+          <div class="table-responsive">
+            <table class="table table-sm mb-2" style="max-width:820px">
+              <thead><tr><th>Bagian</th><th>Ukuran (px)</th><th>Ketebalan</th><th>Line spacing</th></tr></thead>
+              <tbody>${FONT_BAGIAN.map(b => `
+                <tr>
+                  <td class="align-middle">${b.label}</td>
+                  <td><input type="number" min="${b.min}" max="${b.max}" step="0.5" class="form-control form-control-sm"
+                       data-id="${b.id}" data-k="size" placeholder="${b.def}"></td>
+                  <td><select class="form-control form-control-sm" data-id="${b.id}" data-k="weight">
+                    <option value="">Bawaan</option>
+                    <option value="normal">Normal</option>
+                    <option value="bold">Tebal</option>
+                  </select></td>
+                  <td><input type="number" min="0.8" max="3" step="0.1" class="form-control form-control-sm"
+                       data-id="${b.id}" data-k="spacing" placeholder="Bawaan"></td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+          <p class="small text-muted mb-2">Ukuran label kosong berarti otomatis menyesuaikan kotak. Isi angka untuk ukuran tetap.</p>
+          <button type="button" class="btn btn-sm btn-outline-danger" id="fontReset">
+            <i class="fas fa-undo"></i> Kembalikan ke bawaan
+          </button>`;
+
+        const isiForm = () => panel.querySelectorAll("[data-id]").forEach(el => {
+          el.value = (fontNilai[el.dataset.id] || {})[el.dataset.k] || "";
+        });
+        isiForm();
+
+        const simpanDari = e => {
+          const { id, k } = e.target.dataset;
+          if (!id) return;
+          (fontNilai[id] ||= {})[k] = e.target.value;
+          terapkanFont();
+        };
+        panel.addEventListener("input", simpanDari);
+        panel.addEventListener("change", simpanDari);
+        $("fontReset").onclick = () => { fontNilai = {}; isiForm(); terapkanFont(); };
+        $("btnFont").onclick = () => { panel.style.display = panel.style.display === "none" ? "" : "none"; };
+      }
+
+      terapkanFont();
+      pasangPanelFont();
+
+      // ===== Mulai =====
+      isiSemester();
+      if (!taList.length) pesan("Belum ada tahun ajaran.", "info");
+      await muatRombel();
+      bukaTab("nilai");
+    }
+  });
+</script>
+</body>
+</html>
