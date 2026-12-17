@@ -53,8 +53,10 @@
   ];
   const labelStatusKeluarga = v => (STATUS_KELUARGA.find(x => x[0] === v) || [])[1] || v || "";
 
-  const PEKERJAAN = ["PNS / ASN", "Karyawan Swasta", "Wirausaha / Dagang", "Pekerja Lepas / Freelance", "Tidak Bekerja"];
+  const PEKERJAAN = ["PNS / ASN", "Karyawan Swasta", "Wirausaha / Dagang", "Pekerja Lepas / Freelance", "Pengajar/Dosen", "Dokter", "Tidak Bekerja"];
   const PEKERJAAN_IBU = [...PEKERJAAN, "Ibu Rumah Tangga"];
+  const PEKERJAAN_LAIN = "Lainnya (isi text)";
+  const PEKERJAAN_LAIN_VAL = "__kerja";
   const PENGHASILAN = ["Tidak Ada", "s/d 3 juta", "s/d 5 juta", "s/d 10 juta", "s/d 15 juta", ">20 juta"];
   const EKONOMI_OPSI = ["Rumah Pribadi", "Mobil", "Motor", "Tempat Usaha"];
   const listOpsi = arr => arr.map(x => [x, x]);
@@ -82,12 +84,12 @@
     ["nama_ayah", "Nama ayah", "text"],
     ["nik_ayah", "NIK ayah", "text"],
     ["hp_ayah", "No. HP ayah", "text"],
-    ["pekerjaan_ayah", "Pekerjaan ayah", "select", listOpsi(PEKERJAAN)],
+    ["pekerjaan_ayah", "Pekerjaan ayah", "pekerjaan", PEKERJAAN],
     ["penghasilan_ayah", "Penghasilan ayah", "select", listOpsi(PENGHASILAN)],
     ["nama_ibu", "Nama ibu kandung", "text"],
     ["nik_ibu", "NIK ibu", "text"],
     ["hp_ibu", "No. HP ibu", "text"],
-    ["pekerjaan_ibu", "Pekerjaan ibu", "select", listOpsi(PEKERJAAN_IBU)],
+    ["pekerjaan_ibu", "Pekerjaan ibu", "pekerjaan", PEKERJAAN_IBU],
     ["penghasilan_ibu", "Penghasilan ibu", "select", listOpsi(PENGHASILAN)],
     ["email_ortu", "Email orang tua", "text"],
     ["status_ekonomi", "Status ekonomi (kepemilikan)", "ekonomi"],
@@ -164,6 +166,19 @@
             <label class="custom-control-label" for="${id}_${i}">${esc(o2)}</label>
           </div>`).join("")}
       </div>`;
+    }
+    if (t === "pekerjaan") {
+      // Nilai yang tidak ada di daftar ditampilkan sebagai Lainnya, dengan teks yang tersimpan
+      const adaDiDaftar = o.includes(String(v));
+      const pilih = adaDiDaftar ? String(v) : (v ? PEKERJAAN_LAIN : "");
+      return `<select id="${id}" class="form-control form-control-sm"
+          onchange="document.getElementById('${id}_lain').classList.toggle('d-none', this.value !== '${PEKERJAAN_LAIN_VAL}')">
+        <option value="">-- pilih --</option>
+        ${o.map(a => `<option value="${esc(a)}" ${pilih === a ? "selected" : ""}>${esc(a)}</option>`).join("")}
+        <option value="${PEKERJAAN_LAIN_VAL}" ${pilih === PEKERJAAN_LAIN ? "selected" : ""}>${PEKERJAAN_LAIN}</option>
+      </select>
+      <input id="${id}_lain" class="form-control form-control-sm mt-1 ${pilih === PEKERJAAN_LAIN ? "" : "d-none"}"
+        placeholder="Tulis pekerjaan" value="${pilih === PEKERJAAN_LAIN ? esc(v) : ""}">`;
     }
     if (t === "anak") {
       const angka = ["1", "2", "3", "4", "5"];
@@ -244,7 +259,7 @@
     .baris-tgl { display: flex; align-items: flex-end; justify-content: center; }
     .tgl-lbl { white-space: nowrap; }
     .tgl-isi { flex: 1; border-bottom: 1px dotted #111; height: 5mm; margin-left: 2mm; }
-    .meterai { text-align: center; height: 24mm; display: flex; align-items: center; justify-content: flex-start; font-size: 11px; margin-top: 3mm; }
+    .meterai { height: 24mm; display: flex; align-items: center; justify-content: flex-start; font-size: 11px; margin-top: 3mm; }
     .ttd-kotak { height: 18mm; }
     .ttd-nama { text-align: center; margin-top: 4mm; }
     .ttd-label { text-align: center; margin-top: 1mm; }
@@ -416,7 +431,6 @@
       "Data yang diisi adalah benar dan dapat dipertanggungjawabkan.",
       "Bersungguh-sungguh mendidik calon santri (anak) sepenuh jiwa sesuai dengan tuntunan Rasulullah ﷺ.",
       "Bersedia mengikuti semua peraturan Kuttab.",
-      "Bersedia menyelesaikan pendidikan sampai akhir di Kuttab Al Kalam.",
       "Berkomitmen untuk senantiasa mengikuti MAWAS (Majelis Ilmu Wali Santri) sebagai bagian dari peran aktif dalam pendidikan anak.",
       "Apabila terjadi hal-hal yang tidak diinginkan (selama tidak membahayakan keselamatan) tidak menuntut pihak Kuttab. Dan akan diselesaikan sesuai syariat."
     ];
@@ -1206,6 +1220,9 @@
           if (t === "anak" && v === "lainnya") {
             v = document.getElementById("f_" + k + "_lain").value.trim();
           }
+          if (t === "pekerjaan" && v === PEKERJAAN_LAIN_VAL) {
+            v = document.getElementById("f_" + k + "_lain").value.trim();
+          }
           d[k] = v === "" ? null : v;
         });
 
@@ -1232,16 +1249,42 @@
 
         const wasEdit = !!editId;
         let error;
+
         if (wasEdit) {
-          ({ error } = await sb.from("santri").update(d).eq("id", editId));
+          // Ambil data terbaru dari database, lalu hanya kirim kolom yang berubah
+          const { data: cur, error: eCur } = await sb.from("santri").select("*").eq("id", editId).maybeSingle();
+          if (eCur || !cur) {
+            btn.disabled = false;
+            return gagal(eCur || new Error("Data santri tidak ditemukan."));
+          }
+
+          const kosong = v => v == null || v === "" || (Array.isArray(v) && !v.length);
+          const kirim = {};
+          Object.keys(d).forEach(k => {
+            const baru = d[k];
+            const lama = cur[k] ?? null;
+            // Kolom yang kosong di form tidak menimpa data yang sudah ada
+            if (kosong(baru) && !kosong(lama)) return;
+            if (JSON.stringify(baru ?? null) !== JSON.stringify(lama)) kirim[k] = baru;
+          });
+
+          btn.disabled = false;
+          if (!Object.keys(kirim).length) {
+            editId = null;
+            toast("Tidak ada perubahan.");
+            buka("daftar");
+            return;
+          }
+
+          ({ error } = await sb.from("santri").update(kirim).eq("id", editId));
         } else {
           Object.assign(d, {
             nis: null, status: "Calon Santri", tanggal_aktif: null,
             tingkat_sekarang: d.tingkat_masuk, tahun_ajaran_masuk: taKode
           });
           ({ error } = await sb.from("santri").insert(d));
+          btn.disabled = false;
         }
-        btn.disabled = false;
 
         if (error) return gagal(error);
 
