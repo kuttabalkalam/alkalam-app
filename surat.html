@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surat Menyurat - Kuttab Al-Kalam</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/css/adminlte.min.css">
+<link rel="stylesheet" href="ui.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+
+<style id="cssDok">
+  @page { size: A4; margin: 0; }
+  .dok {
+    width: 210mm; background: #fff; position: relative; overflow: hidden; box-sizing: border-box;
+    margin: 0 auto 14px; box-shadow: 0 2px 8px rgba(0,0,0,.12); page-break-after: always;
+  }
+  .dok:last-child { page-break-after: auto; }
+  .dok .kop { display: block; width: 100%; margin: 0; }
+  .dok .isi {
+    position: relative; z-index: 1; padding: 8mm 20mm 0;
+    font-family: Calibri, Carlito, Arial, sans-serif; font-size: 12px; line-height: 1.6; color: #111;
+  }
+  .dok .judul-dok { text-align: center; font-weight: bold; font-size: 15px; text-decoration: underline; letter-spacing: .5px; margin: 4mm 0; }
+  .dok table.meta { font-size: 12px; margin-bottom: 4mm; }
+  .dok table.meta td { padding: 0 6px 0 0; vertical-align: top; }
+  .dok .tujuan { margin: 3mm 0 5mm; }
+  .dok .teks p { margin: 0 0 3mm; text-align: justify; }
+  .dok .ttd { margin: 8mm 0 0 105mm; text-align: center; }
+  .dok .ttd .ruang { height: 20mm; }
+  .dok table.inv { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 3mm; }
+  .dok table.inv th, .dok table.inv td { border: 1px solid #000; padding: 5px 7px; }
+  .dok table.inv th { background: #fbe9a6; text-align: center; }
+  .dok .r { text-align: right; }
+  .dok .c { text-align: center; }
+  .dok .kotak { border: 1px solid #000; padding: 6px 9px; margin-top: 5mm; font-size: 11px; }
+  .dok table.kw td { padding: 3px 6px 3px 0; vertical-align: top; }
+  @media print { .dok { box-shadow: none; margin: 0; } }
+</style>
+<style>
+  .tabs-kuttab .nav-link { color: #1a1a1a; }
+  .tabs-kuttab .nav-link.active { background: #f2c94c; color: #1a1a1a; font-weight: 600; }
+  .tabel-wrap { overflow-x: auto; }
+  .pratinjau { background: #dfe7ef; padding: 12px; border-radius: 6px; overflow-x: auto; }
+</style>
+</head>
+<body class="hold-transition sidebar-mini">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2.0/dist/js/adminlte.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="ui.js"></script>
+
+<script>
+  KUTTAB.halaman({
+    aktif: "surat",
+    judul: "Surat Menyurat",
+    roles: ["admin", "kepala", "staf"],
+    render: async ({ sb, konten, toast, gagal, peringatan, konfirmasi, esc }) => {
+      const $ = id => document.getElementById(id);
+      const TAHUN_INI = new Date().getFullYear();
+      const tglHari = () => new Date().toLocaleDateString("sv-SE");
+      const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+      const tglIndo = iso => {
+        if (!iso) return "-";
+        const [y, m, d] = String(iso).slice(0, 10).split("-");
+        return Number(d) + " " + BULAN[Number(m) - 1] + " " + y;
+      };
+      const rupiah = n => {
+        const v = Math.round(Number(n) || 0);
+        return (v < 0 ? "-" : "") + "Rp" + Math.abs(v).toLocaleString("id-ID");
+      };
+      const pesanKosong = t => `<p class="text-center text-muted p-4 mb-0">${esc(t)}</p>`;
+
+      const SATUAN = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+      function terbilang(n) {
+        n = Math.floor(Math.abs(Number(n) || 0));
+        if (n === 0) return "Nol";
+        if (n < 12) return SATUAN[n];
+        if (n < 20) return terbilang(n - 10) + " Belas";
+        if (n < 100) return terbilang(Math.floor(n / 10)) + " Puluh" + (n % 10 ? " " + terbilang(n % 10) : "");
+        if (n < 200) return "Seratus" + (n - 100 ? " " + terbilang(n - 100) : "");
+        if (n < 1000) return terbilang(Math.floor(n / 100)) + " Ratus" + (n % 100 ? " " + terbilang(n % 100) : "");
+        if (n < 2000) return "Seribu" + (n - 1000 ? " " + terbilang(n - 1000) : "");
+        if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " Ribu" + (n % 1000 ? " " + terbilang(n % 1000) : "");
+        if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + " Juta" + (n % 1000000 ? " " + terbilang(n % 1000000) : "");
+        return terbilang(Math.floor(n / 1000000000)) + " Miliar" + (n % 1000000000 ? " " + terbilang(n % 1000000000) : "");
+      }
+
+      const JENIS = { MK: "Maklumat", ED: "Surat Edaran", SK: "Surat" };
+      const TEMPLATE = {
+        MK: "Bismillahirrahmanirrahim.\n\nAssalamu'alaikum warahmatullahi wabarakatuh.\n\nDengan memohon rahmat dan ridha Allah Swt., kami sampaikan maklumat sebagai berikut:\n\n1. ...\n\nDemikian maklumat ini kami sampaikan. Wassalamu'alaikum warahmatullahi wabarakatuh.",
+        ED: "Assalamu'alaikum warahmatullahi wabarakatuh.\n\nSehubungan dengan ..., dengan ini kami sampaikan edaran sebagai berikut:\n\n1. ...\n\nDemikian edaran ini kami sampaikan. Wassalamu'alaikum warahmatullahi wabarakatuh.",
+        SK: "Assalamu'alaikum warahmatullahi wabarakatuh.\n\n...\n\nWassalamu'alaikum warahmatullahi wabarakatuh."
+      };
+      const TUJUAN_DEFAULT = {
+        MK: "Seluruh Wali Santri Kuttab Al-Kalam",
+        ED: "Seluruh Wali Santri Kuttab Al-Kalam",
+        SK: ""
+      };
+
+      // ===== Data dasar =====
+      const [taRes, kepRes] = await Promise.all([
+        sb.from("tahun_ajaran").select("kode, aktif, biaya_spp").order("kode"),
+        sb.from("pegawai").select("nama_lengkap, gelar_belakang").eq("peran", "kepala").eq("status_aktif", true).order("id").limit(1).maybeSingle()
+      ]);
+      if (taRes.error) return gagal(taRes.error);
+      const taMap = Object.fromEntries((taRes.data || []).map(t => [t.kode, t]));
+      const kep = kepRes.data;
+      const kepalaNama = kep ? kep.nama_lengkap + (kep.gelar_belakang ? ", " + kep.gelar_belakang : "") : "";
+
+      // ===== Generator dokumen =====
+      const paragraf = t => String(t || "").split(/\n\s*\n/).filter(x => x.trim())
+        .map(x => `<p>${esc(x.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+
+      function htmlSurat(d) {
+        return `<section class="dok">
+          <img class="kop" src="kop.png" alt="">
+          <div class="isi">
+            <table class="meta">
+              <tr><td>Nomor</td><td>:</td><td>${esc(d.nomor || "(diberikan saat disimpan)")}</td></tr>
+              <tr><td>Lampiran</td><td>:</td><td>-</td></tr>
+              <tr><td>Perihal</td><td>:</td><td><b>${esc(d.perihal || "")}</b></td></tr>
+            </table>
+            <div class="tujuan">Kepada Yth.<br>${esc(d.tujuan || "")}</div>
+            <div class="teks">${paragraf(d.isi)}</div>
+            <div class="ttd">
+              <div>Tangerang Selatan, ${tglIndo(d.tanggal)}</div>
+              <div>Kepala Kuttab Al Kalam</div>
+              <div class="ruang"></div>
+              <div><b><u>${esc(d.penandatangan || kepalaNama || "........................")}</u></b></div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      function htmlInvoice(inv, s, bayar) {
+        const dibayar = bayar.reduce((a, b) => a + Number(b.jumlah), 0);
+        const sisa = Math.max(Number(inv.total) - dibayar, 0);
+        return `<section class="dok">
+          <img class="kop" src="kop.png" alt="">
+          <div class="isi">
+            <div class="judul-dok">INVOICE</div>
+            <table class="meta">
+              <tr><td>Nomor</td><td>:</td><td>${esc(inv.nomor)}</td></tr>
+              <tr><td>Tanggal</td><td>:</td><td>${tglIndo(inv.tanggal)}</td></tr>
+              <tr><td>Tahun ajaran</td><td>:</td><td>${esc(inv.tahun_ajaran)}</td></tr>
+            </table>
+            <div class="tujuan">Kepada Yth. Wali Santri<br>a.n. <b>${esc(s?.nama_lengkap || "-")}</b> (NIS ${esc(s?.nis || "-")})</div>
+            <table class="inv">
+              <thead><tr><th style="width:8%">No</th><th>Uraian</th><th style="width:28%">Jumlah</th></tr></thead>
+              <tbody>
+                ${(inv.items || []).map((it, i) =>
+                  `<tr><td class="c">${i + 1}</td><td>${esc(it.uraian)}</td><td class="r">${rupiah(it.jumlah)}</td></tr>`).join("")}
+                <tr><th colspan="2" class="r">Total tagihan</th><th class="r">${rupiah(inv.total)}</th></tr>
+                <tr><td colspan="2" class="r">Sudah dibayar</td><td class="r">${rupiah(dibayar)}</td></tr>
+                <tr><th colspan="2" class="r">Sisa tagihan</th><th class="r">${rupiah(sisa)}</th></tr>
+              </tbody>
+            </table>
+            <div class="kotak">
+              <b>Pembayaran</b><br>
+              Bank Syariah Indonesia (BSI) nomor <b>712 680 3731</b> a.n. <b>KALAM QALBU</b>.<br>
+              Mohon cantumkan nomor invoice pada berita transfer.
+            </div>
+            <div class="ttd">
+              <div>Tangerang Selatan, ${tglIndo(inv.tanggal)}</div>
+              <div>Kepala Kuttab Al Kalam</div>
+              <div class="ruang"></div>
+              <div><b><u>${esc(kepalaNama || "........................")}</u></b></div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      function htmlKwitansi(b, inv, s) {
+        return `<section class="dok">
+          <img class="kop" src="kop.png" alt="">
+          <div class="isi">
+            <div class="judul-dok">KWITANSI</div>
+            <table class="meta">
+              <tr><td>Nomor</td><td>:</td><td>${esc(b.nomor_kwitansi)}</td></tr>
+              <tr><td>Tanggal</td><td>:</td><td>${tglIndo(b.tanggal)}</td></tr>
+            </table>
+            <table class="kw">
+              <tr><td>Telah terima dari</td><td>:</td><td>Wali santri a.n. <b>${esc(s?.nama_lengkap || "-")}</b></td></tr>
+              <tr><td>Uang sejumlah</td><td>:</td><td><i>${terbilang(b.jumlah)} Rupiah</i> (${rupiah(b.jumlah)})</td></tr>
+              <tr><td>Untuk pembayaran</td><td>:</td><td>Tagihan ${esc(inv.nomor)}, tahun ajaran ${esc(inv.tahun_ajaran)}</td></tr>
+              <tr><td>Cara bayar</td><td>:</td><td>${esc(b.metode || "-")}</td></tr>
+            </table>
+            <div class="ttd">
+              <div>Tangerang Selatan, ${tglIndo(b.tanggal)}</div>
+              <div>Kepala Kuttab Al Kalam</div>
+              <div class="ruang"></div>
+              <div><b><u>${esc(kepalaNama || "........................")}</u></b></div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      // Cetak: jendela baru berisi dokumen saja, dengan watermark logo di tiap halaman
+      function cetakDok(judul, inner) {
+        const css = $("cssDok").textContent;
+        const w = window.open("", "_blank");
+        if (!w) return peringatan("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+        w.document.open();
+        w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>${esc(judul)}</title>
+<base href="${location.href}">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+${css}
+html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+.dok { box-shadow: none !important; margin: 0 !important; background: transparent !important; }
+.wm { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; z-index: 0; pointer-events: none; }
+.wm img { width: 110mm; opacity: 0.2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style>
+</head>
+<body>
+<div class="wm"><img src="logo.png" alt=""></div>
+${inner}
+</body>
+</html>`);
+        w.document.close();
+        w.addEventListener("load", () => setTimeout(() => w.print(), 300));
+      }
+
+      // ===== Kerangka halaman =====
+      konten.innerHTML = `
+        <ul class="nav nav-tabs tabs-kuttab mb-3">
+          <li class="nav-item"><a class="nav-link active" href="#" data-tab="masuk">Surat Masuk</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="keluar">Surat Keluar</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="buat">Buat Surat</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-tab="invoice">Invoice &amp; Bukti Bayar</a></li>
+        </ul>
+
+        <div class="pane" id="pane-masuk">
+          <div class="card card-outline card-warning mb-3"><div class="card-body">
+            <h6 class="font-weight-bold">Catat surat masuk</h6>
+            <div class="form-row">
+              <div class="col-md-3 mb-2"><label class="small mb-1">Tanggal diterima *</label><input type="date" id="mTerima" class="form-control"></div>
+              <div class="col-md-3 mb-2"><label class="small mb-1">Tanggal pada surat</label><input type="date" id="mTglSurat" class="form-control"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Nomor surat asal</label><input id="mNomorAsal" class="form-control"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Asal surat *</label><input id="mAsal" class="form-control"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Perihal *</label><input id="mPerihal" class="form-control"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Disposisi kepada</label><input id="mDisposisi" class="form-control"></div>
+              <div class="col-12 mb-2"><label class="small mb-1">Keterangan</label><textarea id="mKet" rows="2" class="form-control"></textarea></div>
+            </div>
+            <button class="btn btn-kuning" id="mSimpan"><i class="fas fa-save"></i> Simpan &amp; beri nomor agenda</button>
+          </div></div>
+          <div class="card card-outline card-info"><div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="font-weight-bold mb-0">Daftar surat masuk</h6>
+              <select id="mTahun" class="form-control form-control-sm" style="width:120px"></select>
+            </div>
+            <div class="tabel-wrap" id="mList"></div>
+          </div></div>
+        </div>
+
+        <div class="pane" id="pane-keluar" style="display:none">
+          <div class="card card-outline card-info"><div class="card-body">
+            <h6 class="font-weight-bold">Arsip surat keluar</h6>
+            <div class="tabel-wrap" id="kList"></div>
+          </div></div>
+        </div>
+
+        <div class="pane" id="pane-buat" style="display:none">
+          <div class="card card-outline card-warning mb-3"><div class="card-body">
+            <div class="form-row">
+              <div class="col-md-4 mb-2">
+                <label class="small mb-1">Jenis *</label>
+                <select id="bJenis" class="form-control">
+                  <option value="MK">Maklumat</option>
+                  <option value="ED">Surat Edaran</option>
+                  <option value="SK">Surat umum</option>
+                </select>
+              </div>
+              <div class="col-md-4 mb-2"><label class="small mb-1">Tanggal *</label><input type="date" id="bTgl" class="form-control" value="${tglHari()}"></div>
+              <div class="col-md-4 mb-2"><label class="small mb-1">Penandatangan</label><input id="bTtd" class="form-control" value="${esc(kepalaNama)}"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Kepada Yth. *</label><input id="bTujuan" class="form-control"></div>
+              <div class="col-md-6 mb-2"><label class="small mb-1">Perihal *</label><input id="bPerihal" class="form-control" placeholder="Contoh: Libur Akhir Semester Ganjil"></div>
+              <div class="col-12 mb-2">
+                <label class="small mb-1">Isi surat * (pisahkan paragraf dengan baris kosong)</label>
+                <textarea id="bIsi" rows="12" class="form-control"></textarea>
+              </div>
+            </div>
+            <button class="btn btn-outline-dark" id="bPratinjau"><i class="fas fa-eye"></i> Pratinjau</button>
+            <button class="btn btn-kuning ml-1" id="bSimpan"><i class="fas fa-stamp"></i> Simpan &amp; beri nomor</button>
+          </div></div>
+          <div class="pratinjau" id="bPreview">${pesanKosong("Klik Pratinjau untuk melihat surat. Nomor surat diberikan saat disimpan.")}</div>
+        </div>
+
+        <div class="pane" id="pane-invoice" style="display:none">
+          <div class="card card-outline card-info mb-3"><div class="card-body d-flex flex-wrap align-items-center">
+            <button class="btn btn-kuning" id="iBaru"><i class="fas fa-plus"></i> Invoice baru</button>
+            <select id="iTahun" class="form-control form-control-sm ml-auto" style="width:120px"></select>
+          </div></div>
+          <div class="card card-outline card-warning"><div class="card-body p-0"><div class="tabel-wrap" id="iList"></div></div></div>
+        </div>`;
+
+      const opsiTahun = () => [TAHUN_INI, TAHUN_INI - 1, TAHUN_INI - 2]
+        .map(y => `<option value="${y}">${y}</option>`).join("");
+      $("mTahun").innerHTML = opsiTahun();
+      $("iTahun").innerHTML = opsiTahun();
+      $("mTerima").value = tglHari();
+
+      function bukaTab(k) {
+        konten.querySelectorAll("[data-tab]").forEach(a => a.classList.toggle("active", a.dataset.tab === k));
+        konten.querySelectorAll(".pane").forEach(p => p.style.display = p.id === "pane-" + k ? "" : "none");
+      }
+      konten.querySelectorAll("[data-tab]").forEach(a => a.onclick = e => {
+        e.preventDefault();
+        bukaTab(a.dataset.tab);
+      });
+
+      // ===== Surat masuk =====
+      async function loadMasuk() {
+        const { data, error } = await sb.from("surat_masuk")
+          .select("nomor_agenda, tanggal_terima, nomor_surat_asal, asal, perihal, disposisi")
+          .eq("tahun", Number($("mTahun").value))
+          .order("created_at", { ascending: false });
+        if (error) return gagal(error);
+        const rows = data || [];
+        if (!rows.length) { $("mList").innerHTML = pesanKosong("Belum ada surat masuk pada tahun ini."); return; }
+        $("mList").innerHTML = `<table class="table table-sm table-bordered bg-white mb-0">
+          <thead><tr><th>Nomor agenda</th><th>Tgl terima</th><th>Asal</th><th>No. surat asal</th><th>Perihal</th><th>Disposisi</th></tr></thead>
+          <tbody>${rows.map(r => `<tr>
+            <td>${esc(r.nomor_agenda)}</td>
+            <td>${tglIndo(r.tanggal_terima)}</td>
+            <td>${esc(r.asal)}</td>
+            <td>${esc(r.nomor_surat_asal || "-")}</td>
+            <td>${esc(r.perihal)}</td>
+            <td>${esc(r.disposisi || "-")}</td>
+          </tr>`).join("")}</tbody></table>`;
+      }
+
+      $("mSimpan").onclick = async () => {
+        const v = {
+          tanggal_terima: $("mTerima").value,
+          tanggal_surat: $("mTglSurat").value || null,
+          nomor_surat_asal: $("mNomorAsal").value.trim(),
+          asal: $("mAsal").value.trim(),
+          perihal: $("mPerihal").value.trim(),
+          disposisi: $("mDisposisi").value.trim(),
+          keterangan: $("mKet").value.trim()
+        };
+        if (!v.tanggal_terima) return peringatan("Tanggal diterima wajib diisi.");
+        const { data: nomor, error } = await sb.rpc("simpan_surat_masuk", { p: v });
+        if (error) return peringatan(error.message);
+        toast("Agenda tersimpan: " + nomor);
+        ["mTglSurat", "mNomorAsal", "mAsal", "mPerihal", "mDisposisi", "mKet"].forEach(id => $(id).value = "");
+        loadMasuk();
+      };
+      $("mTahun").onchange = loadMasuk;
+
+      // ===== Surat keluar =====
+      let keluarList = [];
+
+      async function loadKeluar() {
+        const { data, error } = await sb.from("surat_keluar")
+          .select("nomor, jenis, tanggal, tujuan, perihal, isi, penandatangan")
+          .order("created_at", { ascending: false })
+          .limit(200);
+        if (error) return gagal(error);
+        keluarList = data || [];
+        if (!keluarList.length) { $("kList").innerHTML = pesanKosong("Belum ada surat keluar."); return; }
+        $("kList").innerHTML = `<table class="table table-sm table-bordered bg-white mb-0">
+          <thead><tr><th>Nomor</th><th>Tanggal</th><th>Jenis</th><th>Kepada</th><th>Perihal</th><th></th></tr></thead>
+          <tbody>${keluarList.map((r, i) => `<tr>
+            <td>${esc(r.nomor)}</td>
+            <td>${tglIndo(r.tanggal)}</td>
+            <td>${esc(JENIS[r.jenis] || r.jenis)}</td>
+            <td>${esc(r.tujuan)}</td>
+            <td>${esc(r.perihal)}</td>
+            <td><button class="btn btn-sm btn-outline-dark" data-cetak-k="${i}"><i class="fas fa-print"></i> Cetak</button></td>
+          </tr>`).join("")}</tbody></table>`;
+      }
+
+      $("kList").onclick = e => {
+        const b = e.target.closest("[data-cetak-k]");
+        if (!b) return;
+        const r = keluarList[Number(b.dataset.cetakK)];
+        cetakDok(JENIS[r.jenis] + " " + r.nomor, htmlSurat(r));
+      };
+
+      // ===== Buat surat =====
+      const dataBuat = () => ({
+        jenis: $("bJenis").value,
+        tanggal: $("bTgl").value || tglHari(),
+        tujuan: $("bTujuan").value.trim(),
+        perihal: $("bPerihal").value.trim(),
+        isi: $("bIsi").value.trim(),
+        penandatangan: $("bTtd").value.trim()
+      });
+
+      // Ganti isi dan tujuan sesuai jenis. Teks yang sudah diketik sendiri tidak ditimpa.
+      function gantiJenis() {
+        const j = $("bJenis").value;
+        const isiSekarang = $("bIsi").value.trim();
+        if (!isiSekarang || Object.values(TEMPLATE).includes(isiSekarang)) $("bIsi").value = TEMPLATE[j];
+        const tujuanSekarang = $("bTujuan").value.trim();
+        if (!tujuanSekarang || Object.values(TUJUAN_DEFAULT).includes(tujuanSekarang)) $("bTujuan").value = TUJUAN_DEFAULT[j];
+      }
+      $("bJenis").onchange = gantiJenis;
+      gantiJenis();
+
+      $("bPratinjau").onclick = () => {
+        $("bPreview").innerHTML = htmlSurat(dataBuat());
+      };
+
+      $("bSimpan").onclick = async () => {
+        const d = dataBuat();
+        if (!d.tujuan || !d.perihal || !d.isi) return peringatan("Kepada Yth., perihal, dan isi surat wajib diisi.");
+        const ok = await konfirmasi("Beri nomor dan simpan surat?", "Nomor surat tidak bisa diubah setelah disimpan.");
+        if (!ok) return;
+
+        const { data: nomor, error } = await sb.rpc("simpan_surat_keluar", { p: d });
+        if (error) return peringatan(error.message);
+
+        toast("Surat tersimpan dengan nomor " + nomor + ".");
+        const final = { ...d, nomor };
+        $("bPreview").innerHTML = htmlSurat(final);
+        loadKeluar();
+
+        const r = await Swal.fire({
+          icon: "success",
+          title: nomor,
+          text: "Cetak surat sekarang?",
+          showCancelButton: true,
+          confirmButtonText: "Cetak",
+          cancelButtonText: "Nanti",
+          confirmButtonColor: "#1a1a1a"
+        });
+        if (r.isConfirmed) cetakDok(JENIS[d.jenis] + " " + nomor, htmlSurat(final));
+      };
+
+      // ===== Invoice dan bukti bayar =====
+      let invCache = {};
+
+      async function loadInvoice() {
+        const { data: inv, error } = await sb.from("invoice")
+          .select("id, nomor, santri_id, tanggal, tahun_ajaran, items, total")
+          .eq("tahun", Number($("iTahun").value))
+          .order("created_at", { ascending: false });
+        if (error) return gagal(error);
+        const rows = inv || [];
+        if (!rows.length) { $("iList").innerHTML = pesanKosong("Belum ada invoice pada tahun ini."); invCache = {}; return; }
+
+        const ids = rows.map(r => r.id);
+        const santriIds = [...new Set(rows.map(r => r.santri_id))];
+        const [bRes, sRes] = await Promise.all([
+          sb.from("pembayaran_invoice").select("invoice_id, nomor_kwitansi, tanggal, jumlah, metode").in("invoice_id", ids).order("tanggal"),
+          sb.from("santri").select("id, nama_lengkap, nis").in("id", santriIds)
+        ]);
+        if (bRes.error) return gagal(bRes.error);
+        if (sRes.error) return gagal(sRes.error);
+
+        const byInv = {};
+        (bRes.data || []).forEach(b => (byInv[b.invoice_id] ||= []).push(b));
+        const sMap = Object.fromEntries((sRes.data || []).map(s => [s.id, s]));
+
+        invCache = {};
+        const baris = rows.map(r => {
+          const bayar = byInv[r.id] || [];
+          const dibayar = bayar.reduce((a, b) => a + Number(b.jumlah), 0);
+          const sisa = Number(r.total) - dibayar;
+          const s = sMap[r.santri_id] || null;
+          invCache[r.id] = { ...r, bayar, santri: s };
+
+          const status = sisa <= 0 ? '<span class="badge badge-success">Lunas</span>'
+            : dibayar > 0 ? '<span class="badge badge-info">Sebagian</span>'
+            : '<span class="badge badge-warning">Belum</span>';
+          const kwitansi = bayar.map((b, i) =>
+            `<button class="btn btn-sm btn-outline-secondary mt-1" data-kw="${r.id}|${i}">${esc(b.nomor_kwitansi)}</button>`).join(" ");
+
+          return `<tr>
+            <td>${esc(r.nomor)}<br><small class="text-muted">${tglIndo(r.tanggal)}</small></td>
+            <td>${esc(s?.nama_lengkap || "-")}<br><small class="text-muted">NIS ${esc(s?.nis || "-")}</small></td>
+            <td>${esc(r.tahun_ajaran)}</td>
+            <td class="text-right">${rupiah(r.total)}</td>
+            <td class="text-right">${rupiah(dibayar)}</td>
+            <td>${status}</td>
+            <td class="text-nowrap">
+              <button class="btn btn-sm btn-outline-dark" data-cetak-inv="${r.id}"><i class="fas fa-print"></i> Invoice</button>
+              ${sisa > 0 ? `<button class="btn btn-sm btn-kuning ml-1" data-bayar="${r.id}"><i class="fas fa-money-bill"></i> Catat bayar</button>` : ""}
+              <div>${kwitansi}</div>
+            </td>
+          </tr>`;
+        }).join("");
+
+        $("iList").innerHTML = `<table class="table table-sm table-bordered bg-white mb-0">
+          <thead><tr><th>Nomor invoice</th><th>Santri</th><th>TA</th><th class="text-right">Total</th><th class="text-right">Dibayar</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody>${baris}</tbody></table>`;
+      }
+
+      $("iList").onclick = e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.cetakInv) {
+          const c = invCache[b.dataset.cetakInv];
+          return cetakDok("Invoice " + c.nomor, htmlInvoice(c, c.santri, c.bayar));
+        }
+        if (b.dataset.bayar) return catatBayar(Number(b.dataset.bayar));
+        if (b.dataset.kw) {
+          const [id, i] = b.dataset.kw.split("|");
+          const c = invCache[id];
+          const bb = c.bayar[Number(i)];
+          return cetakDok("Kwitansi " + bb.nomor_kwitansi, htmlKwitansi(bb, c, c.santri));
+        }
+      };
+      $("iTahun").onchange = loadInvoice;
+
+      $("iBaru").onclick = async () => {
+        const { data: sList, error } = await sb.from("santri")
+          .select("id, nama_lengkap, nis, tahun_ajaran_masuk")
+          .in("status", ["Calon Santri", "Aktif"])
+          .order("nama_lengkap");
+        if (error) return gagal(error);
+        if (!sList || !sList.length) return peringatan("Belum ada santri.");
+        const sMap = new Map(sList.map(s => [String(s.id), s]));
+
+        const r = await Swal.fire({
+          title: "Invoice baru",
+          html: `
+            <div class="text-left">
+              <label class="small mb-1">Santri</label>
+              <select id="swSantri" class="swal2-select" style="width:100%">
+                ${sList.map(s => `<option value="${s.id}">${esc(s.nama_lengkap)} (${esc(s.nis || "-")})</option>`).join("")}
+              </select>
+              <div class="small mt-2">Tahun ajaran: <b id="swTa">-</b></div>
+              <label class="small mb-1 mt-2">Tanggal invoice</label>
+              <input id="swTgl" type="date" class="swal2-input" value="${tglHari()}" style="width:100%">
+              <label class="small mb-1 mt-2">SPP tahun ajaran (Rp)</label>
+              <input id="swSpp" type="number" class="swal2-input" style="width:100%">
+              <label class="small mb-1 mt-2">Wakaf (Rp)</label>
+              <input id="swWakaf" type="number" class="swal2-input" value="1000000" style="width:100%">
+              <label class="small mb-1 mt-2">Potongan biaya pendaftaran (Rp)</label>
+              <input id="swPot" type="number" class="swal2-input" value="100000" style="width:100%">
+            </div>`,
+          didOpen: () => {
+            const sel = document.getElementById("swSantri");
+            const isiOtomatis = () => {
+              const s = sMap.get(sel.value);
+              document.getElementById("swTa").textContent = s?.tahun_ajaran_masuk || "-";
+              document.getElementById("swSpp").value = taMap[s?.tahun_ajaran_masuk]?.biaya_spp ?? "";
+            };
+            sel.onchange = isiOtomatis;
+            isiOtomatis();
+          },
+          showCancelButton: true,
+          confirmButtonText: "Buat invoice",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: () => {
+            const s = sMap.get(document.getElementById("swSantri").value);
+            const spp = Number(document.getElementById("swSpp").value) || 0;
+            const wakaf = Number(document.getElementById("swWakaf").value) || 0;
+            const pot = Number(document.getElementById("swPot").value) || 0;
+            const items = [
+              { uraian: "SPP tahun ajaran " + (s?.tahun_ajaran_masuk || ""), jumlah: spp },
+              { uraian: "Wakaf", jumlah: wakaf },
+              { uraian: "Potongan biaya pendaftaran", jumlah: -pot }
+            ].filter(x => x.jumlah !== 0);
+            if (!items.length) { Swal.showValidationMessage("Isi minimal satu item."); return false; }
+            return {
+              santri_id: Number(s.id),
+              tahun_ajaran: s.tahun_ajaran_masuk,
+              tanggal: document.getElementById("swTgl").value || tglHari(),
+              items
+            };
+          }
+        });
+        if (!r.isConfirmed) return;
+
+        const { data: nomor, error: e2 } = await sb.rpc("buat_invoice", { p: r.value });
+        if (e2) return peringatan(e2.message);
+        toast("Invoice " + nomor + " dibuat.");
+        loadInvoice();
+      };
+
+      async function catatBayar(id) {
+        const c = invCache[id];
+        const dibayar = c.bayar.reduce((a, b) => a + Number(b.jumlah), 0);
+        const sisa = Number(c.total) - dibayar;
+
+        const r = await Swal.fire({
+          title: "Catat pembayaran",
+          html: `
+            <div class="text-left small mb-2">Invoice ${esc(c.nomor)}. Sisa tagihan ${rupiah(sisa)}.</div>
+            <label class="small mb-1">Jumlah (Rp)</label>
+            <input id="swJml" type="number" class="swal2-input" value="${sisa}" style="width:100%">
+            <label class="small mb-1 mt-2">Tanggal</label>
+            <input id="swTglBayar" type="date" class="swal2-input" value="${tglHari()}" style="width:100%">
+            <label class="small mb-1 mt-2">Metode</label>
+            <select id="swMetode" class="swal2-select" style="width:100%">
+              <option>Transfer BSI</option><option>Tunai</option><option>Lainnya</option>
+            </select>`,
+          showCancelButton: true,
+          confirmButtonText: "Simpan",
+          cancelButtonText: "Batal",
+          confirmButtonColor: "#1a1a1a",
+          preConfirm: () => {
+            const j = Number(document.getElementById("swJml").value);
+            if (!j || j <= 0) { Swal.showValidationMessage("Jumlah harus lebih dari 0."); return false; }
+            return {
+              invoice_id: id,
+              jumlah: j,
+              tanggal: document.getElementById("swTglBayar").value || tglHari(),
+              metode: document.getElementById("swMetode").value
+            };
+          }
+        });
+        if (!r.isConfirmed) return;
+
+        const { data: kw, error } = await sb.rpc("catat_pembayaran", { p: r.value });
+        if (error) return peringatan(error.message);
+        toast("Pembayaran tercatat. Kwitansi " + kw + ".");
+        await loadInvoice();
+
+        const cetak = await Swal.fire({
+          icon: "success",
+          title: kw,
+          text: "Cetak kwitansi sekarang?",
+          showCancelButton: true,
+          confirmButtonText: "Cetak",
+          cancelButtonText: "Nanti",
+          confirmButt
