@@ -29,7 +29,7 @@
   table.doc > tfoot > tr > td { padding: 0; border: 0; background: transparent; vertical-align: top; }
   table.doc .kop { display: block; width: 100%; margin: 0; }
   /* Jarak antara kop dan isi. Ada di thead, jadi ikut diulang di setiap halaman */
-  table.doc > thead > tr > td { padding: 0 0 6mm 0 !important; }  
+  table.doc > thead > tr > td { padding: 0 0 6mm 0 !important; }
   table.doc .ruang-bawah { height: 12mm; }
   .isi { padding: 0 12mm; color: #111; font-size: 12px; position: relative; z-index: 1; }
 
@@ -70,6 +70,9 @@
   .ttd-kepala > div { text-align: center; }
   .ttd-kepala .tgl { margin-bottom: 4mm; }
 
+  /* Blok tanda tangan, kesimpulan, dan penutup tidak pernah terpotong di tengah */
+  .ttd, .ttd-kepala, .id-bawah, .kesimpulan, .penutup { break-inside: avoid; page-break-inside: avoid; }
+
   /* Halaman identitas santri */
   .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 3mm 0 10mm; }
   .identitas .isi { padding: 0 16mm; }
@@ -89,11 +92,16 @@
      Pada sel yang terpotong antarhalaman, label tetap berada di bagian atas potongan. */
   .page.lampiran table.tabel td:not(.isi) { vertical-align: top; padding-top: 10px; }
   .page.lampiran table.tabel td.isi { vertical-align: top; padding-top: 10px; }
-  /* Grup terakhir dan tanda tangan tidak boleh terpisah halaman */
-  .page.lampiran table.tabel tbody.ekor { break-inside: avoid; page-break-inside: avoid; }
-  .page.lampiran table.tabel tbody.ekor tr { break-inside: avoid; page-break-inside: avoid; }
-  .page.lampiran table.tabel tr.ttd-row td { border: 0 !important; padding: 0 !important; }
-  .page.lampiran table.tabel tr.ttd-row .ttd { margin-top: 6mm; }
+
+  /* Grup terakhir + tanda tangan dibungkus satu blok: tanda tangan tidak akan pernah sendirian di satu halaman.
+     Jika blok tidak muat di sisa halaman, seluruh blok pindah ke halaman berikutnya. */
+  .page.lampiran .ekor-wrap { break-inside: avoid; page-break-inside: avoid; }
+  .page.lampiran .ekor-wrap > .ttd { margin-top: 6mm; }
+  /* Tumpang tindih 1px agar garis antara tabel awal dan tabel akhir tidak menjadi dobel */
+  .page.lampiran .ekor-wrap > table.tabel.sambung { margin-top: -1px; }
+
+  /* Nomor aspek dan nomor deskripsi menempel pada itemnya masing-masing */
+  .aspek-item, .desk-item { position: relative; }
   .aspek-item { padding-left: 42px; margin-top: 4px; }
   .aspek-no { position: absolute; left: 18px; }
   .desk-item { padding-left: 20px; }
@@ -362,22 +370,28 @@
           if (rowsG.length) grup.push(rowsG);
         });
 
-        // Grup terakhir dan tanda tangan dibungkus satu tbody, sehingga tidak pernah terpisah halaman
+        const colgroup = `<colgroup><col style="width:20%"><col style="width:24%"><col style="width:56%"></colgroup>`;
+        const kepalaTabel = `<tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>`;
+
+        // Grup terakhir dipisah ke tabel sendiri dan dibungkus bersama tanda tangan.
+        // Pemisahan jatuh di batas kelompok, jadi sel kelompok (rowspan) tetap utuh.
         const awal = grup.slice(0, -1).flat().join("");
         const akhir = grup.length
           ? grup[grup.length - 1].join("")
           : `<tr><td colspan="3" class="c">Belum ada deskripsi untuk santri ini.</td></tr>`;
-        const ttdRow = `<tr class="ttd-row"><td colspan="3">${htmlTtd(ctx)}</td></tr>`;
+
+        // Jika hanya ada satu kelompok, kepala tabel ikut di tabel akhir agar tidak tertinggal sendirian
+        const tabelAwal = awal ? `<table class="tabel">${colgroup}${kepalaTabel}${awal}</table>` : "";
+        const kepalaAkhir = awal ? "" : kepalaTabel;
 
         return halamanDok("lampiran", `
           <h3 class="judul">LAMPIRAN DESKRIPSI CAPAIAN<br>SEMESTER GANJIL TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
           ${htmlIdentitas(s, ctx)}
-          <table class="tabel">
-            <colgroup><col style="width:20%"><col style="width:24%"><col style="width:56%"></colgroup>
-            <tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>
-            ${awal}
-            <tbody class="ekor">${akhir}${ttdRow}</tbody>
-          </table>`);
+          ${tabelAwal}
+          <div class="ekor-wrap">
+            <table class="tabel${awal ? " sambung" : ""}">${colgroup}${kepalaAkhir}${akhir}</table>
+            ${htmlTtd(ctx)}
+          </div>`);
       }
 
       // Kehadiran orang tua dalam MAWAS. Persentase dihitung dari seluruh sesi di semester.
@@ -410,12 +424,14 @@
             <tr><th>No</th><th>Tanggal</th><th>Judul / Tema Kajian</th><th>Pemateri</th><th>Ayah</th><th>Bunda</th></tr>
             ${baris || `<tr><td colspan="6" class="c">Belum ada kegiatan MAWAS pada semester ini.</td></tr>`}
           </table>
-          <div class="kesimpulan">
-            <b>Kesimpulan kehadiran:</b><br>
-            Ayah: <b>${pa}%</b> (${a} dari ${total} kegiatan)<br>
-            Ibu/Bunda: <b>${pb}%</b> (${b} dari ${total} kegiatan)
-          </div>
-          ${htmlTtdKepala(ctx)}`);
+          <div class="penutup">
+            <div class="kesimpulan">
+              <b>Kesimpulan kehadiran:</b><br>
+              Ayah: <b>${pa}%</b> (${a} dari ${total} kegiatan)<br>
+              Ibu/Bunda: <b>${pb}%</b> (${b} dari ${total} kegiatan)
+            </div>
+            ${htmlTtdKepala(ctx)}
+          </div>`);
       }
 
       // Identitas santri: data dari database. Kolom yang belum diisi dibiarkan kosong, tanpa strip.
@@ -1003,7 +1019,7 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
       }
 
       // ===== Atur Font: berlaku untuk semua tab cetak dan label =====
-            const KUNCI_FONT = "kuttab_font_rapor";
+      const KUNCI_FONT = "kuttab_font_rapor";
       const FAM_DEFAULT = "Calibri, Carlito, sans-serif";
       const OPSI_FAM = [
         ["", "Bawaan"],
