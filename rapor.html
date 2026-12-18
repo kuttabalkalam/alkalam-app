@@ -28,10 +28,12 @@
   table.doc > tbody > tr > td,
   table.doc > tfoot > tr > td { padding: 0; border: 0; background: transparent; vertical-align: top; }
   table.doc .kop { display: block; width: 100%; margin: 0; }
+  /* Jarak antara kop dan isi. Ada di thead, jadi ikut diulang di setiap halaman */
+  table.doc > thead > tr > td { padding: 0 0 6mm 0 !important; }  
   table.doc .ruang-bawah { height: 12mm; }
   .isi { padding: 0 12mm; color: #111; font-size: 12px; position: relative; z-index: 1; }
 
-  h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; line-height: 1.5; }
+  h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 3mm 0 5mm; line-height: 1.5; }
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
 
   table.tabel { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
@@ -69,7 +71,7 @@
   .ttd-kepala .tgl { margin-bottom: 4mm; }
 
   /* Halaman identitas santri */
-  .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 10mm 0 10mm; }
+  .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 3mm 0 10mm; }
   .identitas .isi { padding: 0 16mm; }
   .id-tabel { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
   .id-tabel td { padding: 2px 2px; vertical-align: top; line-height: 1.7; }
