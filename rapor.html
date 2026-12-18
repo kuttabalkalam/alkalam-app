@@ -1043,8 +1043,8 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
         const padCss = Object.entries(PAD_SEL).map(([id, sel]) => {
           const v = (fontNilai.pad || {})[id] || {};
           let a = "";
-          if (v.top !== undefined && v.top !== "" && Number(v.top) >= 0 && Number(v.top) <= 60) a += `padding-top:${Number(v.top)}px !important;`;
-          if (v.left !== undefined && v.left !== "" && Number(v.left) >= 0 && Number(v.left) <= 60) a += `padding-left:${Number(v.left)}px !important;`;
+          if (v.top !== undefined && v.top !== "" && Number(v.top) >= 0 && Number(v.top) <= 200) a += `padding-top:${Number(v.top)}px !important;`;
+          if (v.left !== undefined && v.left !== "" && Number(v.left) >= 0 && Number(v.left) <= 200) a += `padding-left:${Number(v.left)}px !important;`;
           return a ? `${sel}{${a}}` : "";
         }).join("\n");
 
@@ -1089,13 +1089,13 @@ html, body { margin: 0 !important; padding: 0 !important; background: #fff !impo
               <tbody>
                 <tr>
                   <td class="align-middle">Kelompok (I. Muatan Khusus, dst)</td>
-                  <td><input type="number" min="0" max="60" step="1" class="form-control form-control-sm" data-pad="kel" data-k="top"></td>
-                  <td><input type="number" min="0" max="60" step="1" class="form-control form-control-sm" data-pad="kel" data-k="left"></td>
+                  <td><input type="number" min="0" max="200" step="1" class="form-control form-control-sm" data-pad="kel" data-k="top"></td>
+                  <td><input type="number" min="0" max="200" step="1" class="form-control form-control-sm" data-pad="kel" data-k="left"></td>
                 </tr>
                 <tr>
                   <td class="align-middle">Mata pelajaran beserta aspek</td>
-                  <td><input type="number" min="0" max="60" step="1" class="form-control form-control-sm" data-pad="mapel" data-k="top"></td>
-                  <td><input type="number" min="0" max="60" step="1" class="form-control form-control-sm" data-pad="mapel" data-k="left"></td>
+                  <td><input type="number" min="0" max="200" step="1" class="form-control form-control-sm" data-pad="mapel" data-k="top"></td>
+                  <td><input type="number" min="0" max="200" step="1" class="form-control form-control-sm" data-pad="mapel" data-k="left"></td>
                 </tr>
               </tbody>
             </table>
