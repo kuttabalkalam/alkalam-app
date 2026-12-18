@@ -89,7 +89,11 @@
      Pada sel yang terpotong antarhalaman, label tetap berada di bagian atas potongan. */
   .page.lampiran table.tabel td:not(.isi) { vertical-align: top; padding-top: 10px; }
   .page.lampiran table.tabel td.isi { vertical-align: top; padding-top: 10px; }
-  .aspek-item, .desk-item { position: relative; }
+  /* Grup terakhir dan tanda tangan tidak boleh terpisah halaman */
+  .page.lampiran table.tabel tbody.ekor { break-inside: avoid; page-break-inside: avoid; }
+  .page.lampiran table.tabel tbody.ekor tr { break-inside: avoid; page-break-inside: avoid; }
+  .page.lampiran table.tabel tr.ttd-row td { border: 0 !important; padding: 0 !important; }
+  .page.lampiran table.tabel tr.ttd-row .ttd { margin-top: 6mm; }
   .aspek-item { padding-left: 42px; margin-top: 4px; }
   .aspek-no { position: absolute; left: 18px; }
   .desk-item { padding-left: 20px; }
@@ -327,7 +331,7 @@
 
       function htmlLampiran(s, ctx, deskMap, aspekByKode) {
         const d = deskMap[s.id] || {};
-        let body = "";
+        const grup = [];
 
         STRUKTUR.forEach(g => {
           const baris = [];
@@ -351,13 +355,19 @@
             }
           });
 
-          body += baris.map((r, i) => {
+          const rowsG = baris.map((r, i) => {
             const kel = i === 0 ? `<td rowspan="${baris.length}" class="kel">${esc(g.kelompok)}</td>` : "";
             return `<tr>${kel}<td class="nama-mapel">${r.label}</td><td class="isi">${r.isi}</td></tr>`;
-          }).join("");
+          });
+          if (rowsG.length) grup.push(rowsG);
         });
 
-        if (!body) body = `<tr><td colspan="3" class="c">Belum ada deskripsi untuk santri ini.</td></tr>`;
+        // Grup terakhir dan tanda tangan dibungkus satu tbody, sehingga tidak pernah terpisah halaman
+        const awal = grup.slice(0, -1).flat().join("");
+        const akhir = grup.length
+          ? grup[grup.length - 1].join("")
+          : `<tr><td colspan="3" class="c">Belum ada deskripsi untuk santri ini.</td></tr>`;
+        const ttdRow = `<tr class="ttd-row"><td colspan="3">${htmlTtd(ctx)}</td></tr>`;
 
         return halamanDok("lampiran", `
           <h3 class="judul">LAMPIRAN DESKRIPSI CAPAIAN<br>SEMESTER GANJIL TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
@@ -365,9 +375,9 @@
           <table class="tabel">
             <colgroup><col style="width:20%"><col style="width:24%"><col style="width:56%"></colgroup>
             <tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>
-            ${body}
-          </table>
-          ${htmlTtd(ctx)}`);
+            ${awal}
+            <tbody class="ekor">${akhir}${ttdRow}</tbody>
+          </table>`);
       }
 
       // Kehadiran orang tua dalam MAWAS. Persentase dihitung dari seluruh sesi di semester.
