@@ -23,6 +23,7 @@ const KUTTAB = (() => {
     { key: "jurnal-grafik", label: "Grafik Jurnal", href: "jurnal-grafik.html", icon: "fa-chart-line", roles: ["admin","guru"], quranSaja: true },
     { key: "pengajuan-jilid", label: "Pengajuan Ujian Quran", href: "pengajuan-jilid.html", icon: "fa-certificate", roles: ["admin","kepala","guru"], quranSaja: true },
     { key: "rkk", label: "RKK", href: "rkk.html", icon: "fa-clipboard-list", roles: ["admin","kepala","guru"] },
+    { key: "surat", label: "Surat Menyurat", href: "surat.html", icon: "fa-envelope-open-text", roles: ["admin", "kepala", "staf"] },
     { key: "pegawai", label: "Data Pegawai", href: "pegawai.html", icon: "fa-users", roles: ["admin"], terkunci: true },
     { key: "pengaturan", label: "Pengaturan", href: "pengaturan.html", icon: "fa-cogs", roles: ["admin"], terkunci: true },
   ];
@@ -50,7 +51,7 @@ const KUTTAB = (() => {
   function pesanError(err) {
     const m = String((err && err.message) || err || "");
     for (const [re, teks] of PETA_ERROR) if (re.test(m)) return teks;
-    if (/^Hanya |tidak terdaftar|tidak berhak|sudah penuh|khusus|belum siap|Belum ada|harus|tidak bisa|Tahun ajaran|Biaya SPP|tidak sesuai/i.test(m)) return m;
+    if (/^Hanya |tidak terdaftar|tidak berhak|sudah penuh|khusus|belum siap|Belum ada|harus|tidak bisa|Tahun ajaran|Biaya SPP|tidak sesuai|sudah ditutup|terkunci|wajib|melebihi|tidak ditemukan|sudah dicetak|tidak valid|tidak ditemukan/i.test(m)) return m;
     console.error(err);
     return "Terjadi kesalahan. Coba lagi, atau hubungi admin.";
   }
