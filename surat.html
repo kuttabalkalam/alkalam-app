@@ -451,7 +451,11 @@ ${inner}
           .order("created_at", { ascending: false });
         if (error) return gagal(error);
         const rows = inv || [];
-        if (!rows.length) { $("iList").innerHTML = pesanKosong("Belum ada invoice pada tahun ini."); invCache = {}; return; }
+        if (!rows.length) {
+          invCache = {};
+          $("iList").innerHTML = pesanKosong("Belum ada invoice pada tahun ini.");
+          return;
+        }
 
         const ids = rows.map(r => r.id);
         const santriIds = [...new Set(rows.map(r => r.santri_id))];
@@ -631,4 +635,20 @@ ${inner}
           showCancelButton: true,
           confirmButtonText: "Cetak",
           cancelButtonText: "Nanti",
-          confirmButt
+          confirmButtonColor: "#1a1a1a"
+        });
+        if (cetak.isConfirmed) {
+          const c2 = invCache[id];
+          const bb = c2 && c2.bayar.find(x => x.nomor_kwitansi === kw);
+          if (bb) cetakDok("Kwitansi " + kw, htmlKwitansi(bb, c2, c2.santri));
+        }
+      }
+
+      // ===== Mulai =====
+      bukaTab("masuk");
+      await Promise.all([loadMasuk(), loadKeluar(), loadInvoice()]);
+    }
+  });
+</script>
+</body>
+</html>
