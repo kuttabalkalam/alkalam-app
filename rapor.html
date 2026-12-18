@@ -18,21 +18,28 @@
   /* ===== Pratinjau di layar ===== */
   .pratinjau { overflow-x: auto; background: #dfe7ef; padding: 12px; border-radius: 6px; }
   .page {
-    width: 210mm; margin: 0 auto 14px; padding-bottom: 8mm; box-sizing: border-box;
+    width: 210mm; margin: 0 auto 14px; box-sizing: border-box;
     background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); position: relative;
   }
-  .page.lampiran, .page.mawas, .page.identitas { border-top: 1px dashed #ccc; }
-  .kop { display: block; width: 100%; margin: 0; }
-  .isi { padding: 0 12mm; color: #111; font-size: 12px; position: relative; z-index: 1; }
-  h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; line-height: 1.5; }
 
+  /* ===== Kerangka halaman: kop di thead (diulang setiap halaman cetak), jarak bawah di tfoot ===== */
+  table.doc { width: 100%; border-collapse: collapse; border: 0; }
+  table.doc > thead > tr > td,
+  table.doc > tbody > tr > td,
+  table.doc > tfoot > tr > td { padding: 0; border: 0; background: transparent; vertical-align: top; }
+  table.doc .kop { display: block; width: 100%; margin: 0; }
+  table.doc .ruang-bawah { height: 12mm; }
+  .isi { padding: 0 12mm; color: #111; font-size: 12px; position: relative; z-index: 1; }
+
+  h3.judul { text-align: center; font-size: 14px; font-weight: bold; margin: 8mm 0 5mm; line-height: 1.5; }
   .ident { display: grid; grid-template-columns: 130px 1fr 55px 1fr; row-gap: 2px; font-size: 12px; margin-bottom: 5mm; }
 
   table.tabel { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
-  /* Baris tidak terpotong di tengah. Baris yang memuat sel kelompok (rowspan) dibebaskan agar grup bisa terbagi halaman */
-  table.tabel tr:not(:has(td[rowspan])) { break-inside: avoid; page-break-inside: avoid; }
+  /* Baris rapor dan MAWAS tidak terpotong di tengah. Baris yang memuat sel kelompok (rowspan) dibebaskan agar grup bisa terbagi halaman.
+     Lampiran dikecualikan: deskripsi boleh terpotong antarhalaman. */
+  .page:not(.lampiran) table.tabel tr:not(:has(td[rowspan])) { break-inside: avoid; page-break-inside: avoid; }
   table.tabel th, table.tabel td { border: 1px solid #000; padding: 6px; vertical-align: middle; word-wrap: break-word; }
-  table.tabel th { background: #fff; text-align: center; font-weight: bold; }
+  table.tabel th { background: transparent; text-align: center; font-weight: bold; }
   table.tabel td.kel { font-weight: bold; text-align: center; }
   table.tabel td.c { text-align: center; }
   table.tabel td.sub { padding-left: 18px; }
@@ -46,8 +53,8 @@
   .catatan-nilai { margin-top: 3mm; font-size: 11px; font-style: italic; color: #333; }
   .absen { margin-top: 4mm; }
   .absen p { text-align: center; margin: 0 0 2mm; font-weight: bold; }
-  table.kecil { margin: 0 auto; width: auto; font-size: 12px; }
-  table.kecil th, table.kecil td { border: 1px solid #000; padding: 3px 14px; font-size: 12px; }
+  table.kecil { margin: 0 auto; width: auto; font-size: 12px; background: transparent; }
+  table.kecil th, table.kecil td { border: 1px solid #000; padding: 3px 14px; font-size: 12px; background: transparent; }
 
   .kesimpulan { margin-top: 5mm; font-size: 12px; line-height: 1.7; }
 
@@ -62,7 +69,7 @@
   .ttd-kepala .tgl { margin-bottom: 4mm; }
 
   /* Halaman identitas santri */
-  .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 14mm 0 10mm; }
+  .judul-id { text-align: center; font-size: 14px; font-weight: bold; margin: 10mm 0 10mm; }
   .identitas .isi { padding: 0 16mm; }
   .id-tabel { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
   .id-tabel td { padding: 2px 2px; vertical-align: top; line-height: 1.7; }
@@ -74,6 +81,18 @@
   .id-bawah { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10mm; font-size: 12px; }
   .id-foto { width: 30mm; height: 40mm; border: 1px solid #000; }
   .id-ttd { width: 70mm; text-align: center; }
+
+  /* ===== Lampiran deskripsi ===== */
+  /* Label mapel dan kelompok rata atas. Padding atas memberi jarak agar tampak seimbang di tengah sel.
+     Pada sel yang terpotong antarhalaman, label tetap berada di bagian atas potongan. */
+  .page.lampiran table.tabel td:not(.isi) { vertical-align: top; padding-top: 10px; }
+  .page.lampiran table.tabel td.isi { vertical-align: top; padding-top: 10px; }
+  .aspek-item, .desk-item { position: relative; }
+  .aspek-item { padding-left: 42px; margin-top: 4px; }
+  .aspek-no { position: absolute; left: 18px; }
+  .desk-item { padding-left: 20px; }
+  .desk-item + .desk-item { margin-top: 8px; }
+  .desk-no { position: absolute; left: 0; }
 
   /* ===== Label nama ===== */
   .lembar-pratinjau { background: #dfe7ef; padding: 12px; overflow-x: auto; border-radius: 6px; }
@@ -117,43 +136,11 @@
   @media print {
     .wm img { opacity: 0.2; }
     html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-    .page { background: transparent !important; box-shadow: none !important; }
+    .page { margin: 0 !important; box-shadow: none !important; background: transparent !important; page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
     .halaman { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
     .halaman:last-child { break-after: auto; page-break-after: auto; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  }
-  @media print {
-    .page {
-      --margin-atas: 15mm;
-      --margin-bawah: 15mm;
-      padding-top: var(--margin-atas) !important;
-      padding-bottom: var(--margin-bawah) !important;
-      box-sizing: border-box !important;
-      overflow: visible !important;
-      -webkit-box-decoration-break: clone !important;
-      box-decoration-break: clone !important;
-    }
-    .page > .kop {
-      margin-top: calc(-1 * var(--margin-atas)) !important;
-    }
-    .page.lampiran table.tabel tr,
-    .page.lampiran table.tabel td.isi {
-      break-inside: auto !important;
-      page-break-inside: auto !important;
-    }
-    .page.lampiran table.tabel td.isi {
-      orphans: 2;
-      widows: 2;
-    }
-  }
-  .aspek-item, .desk-item { position: relative; }
-  .aspek-item { padding-left: 42px; margin-top: 4px; }
-  .aspek-no { position: absolute; left: 18px; }
-  .desk-item { padding-left: 20px; }
-  .desk-item + .desk-item { margin-top: 8px; }
-  .desk-no { position: absolute; left: 0; }
-  .page.lampiran table.tabel td:not(.kel):not(.isi) {
-    vertical-align: middle !important;
   }
 </style>
 </head>
@@ -232,6 +219,17 @@
         ]}
       ];
 
+      // Satu halaman: kop di thead (diulang di setiap halaman cetak), isi di tbody, jarak bawah di tfoot
+      function halamanDok(kelas, inner) {
+        return `<section class="page ${kelas}">
+          <table class="doc">
+            <thead><tr><td><img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam"></td></tr></thead>
+            <tfoot><tr><td><div class="ruang-bawah"></div></td></tr></tfoot>
+            <tbody><tr><td><div class="isi">${inner}</div></td></tr></tbody>
+          </table>
+        </section>`;
+      }
+
       function htmlIdentitas(s, ctx) {
         return `<div class="ident">
           <div>Nama Santri</div><div>: ${esc(s.nama_lengkap)}</div>
@@ -302,31 +300,27 @@
         const fr = nilaiTeks(rata);
         const absen = k => ab ? ab[k] : "-";
 
-        return `<section class="page rapor">
-          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
-          <div class="isi">
-            <h3 class="judul">RAPOR SEMESTER ${semLabel}<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
-            ${htmlIdentitas(s, ctx)}
-            <table class="tabel">
-              <colgroup><col style="width:22%"><col style="width:33%"><col style="width:12%"><col style="width:34%"></colgroup>
-              <tr><th colspan="2" rowspan="2">MATA PELAJARAN</th><th colspan="2">PENILAIAN</th></tr>
-              <tr><th>ANGKA</th><th>HURUF</th></tr>
-              ${rows.join("")}
-              <tr><td colspan="2" class="c"><b>Nilai rata-rata</b></td><td class="c"><b>${fr.a}</b></td><td class="c"><b>${fr.t}</b></td></tr>
+        return halamanDok("rapor", `
+          <h3 class="judul">RAPOR SEMESTER ${semLabel}<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+          ${htmlIdentitas(s, ctx)}
+          <table class="tabel">
+            <colgroup><col style="width:22%"><col style="width:33%"><col style="width:12%"><col style="width:34%"></colgroup>
+            <tr><th colspan="2" rowspan="2">MATA PELAJARAN</th><th colspan="2">PENILAIAN</th></tr>
+            <tr><th>ANGKA</th><th>HURUF</th></tr>
+            ${rows.join("")}
+            <tr><td colspan="2" class="c"><b>Nilai rata-rata</b></td><td class="c"><b>${fr.a}</b></td><td class="c"><b>${fr.t}</b></td></tr>
+          </table>
+          <div class="catatan-nilai">Nilai tertinggi yang dapat diperoleh adalah 9,0.</div>
+          <div class="absen">
+            <p>Ketidakhadiran/Absensi</p>
+            <table class="tabel kecil">
+              <tr><th>No</th><th>Alasan</th><th>Hari</th></tr>
+              <tr><td class="c">1</td><td>Sakit</td><td class="c">${absen("sakit")}</td></tr>
+              <tr><td class="c">2</td><td>Izin</td><td class="c">${absen("izin")}</td></tr>
+              <tr><td class="c">3</td><td>Tanpa Uzur Syar'i</td><td class="c">${absen("tanpa_uzur")}</td></tr>
             </table>
-            <div class="catatan-nilai">Nilai tertinggi yang dapat diperoleh adalah 9,0.</div>
-            <div class="absen">
-              <p>Ketidakhadiran/Absensi</p>
-              <table class="tabel kecil">
-                <tr><th>No</th><th>Alasan</th><th>Hari</th></tr>
-                <tr><td class="c">1</td><td>Sakit</td><td class="c">${absen("sakit")}</td></tr>
-                <tr><td class="c">2</td><td>Izin</td><td class="c">${absen("izin")}</td></tr>
-                <tr><td class="c">3</td><td>Tanpa Uzur Syar'i</td><td class="c">${absen("tanpa_uzur")}</td></tr>
-              </table>
-            </div>
-            ${htmlTtd(ctx)}
           </div>
-        </section>`;
+          ${htmlTtd(ctx)}`);
       }
 
       function htmlLampiran(s, ctx, deskMap, aspekByKode) {
@@ -363,19 +357,15 @@
 
         if (!body) body = `<tr><td colspan="3" class="c">Belum ada deskripsi untuk santri ini.</td></tr>`;
 
-        return `<section class="page lampiran">
-          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
-          <div class="isi">
-            <h3 class="judul">LAMPIRAN DESKRIPSI CAPAIAN<br>SEMESTER GANJIL TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
-            ${htmlIdentitas(s, ctx)}
-            <table class="tabel">
-              <colgroup><col style="width:20%"><col style="width:24%"><col style="width:56%"></colgroup>
-              <tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>
-              ${body}
-            </table>
-            ${htmlTtd(ctx)}
-          </div>
-        </section>`;
+        return halamanDok("lampiran", `
+          <h3 class="judul">LAMPIRAN DESKRIPSI CAPAIAN<br>SEMESTER GANJIL TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+          ${htmlIdentitas(s, ctx)}
+          <table class="tabel">
+            <colgroup><col style="width:20%"><col style="width:24%"><col style="width:56%"></colgroup>
+            <tr><th colspan="2">MATA PELAJARAN</th><th>DESKRIPSI</th></tr>
+            ${body}
+          </table>
+          ${htmlTtd(ctx)}`);
       }
 
       // Kehadiran orang tua dalam MAWAS. Persentase dihitung dari seluruh sesi di semester.
@@ -400,24 +390,20 @@
         const pa = total ? Math.round(a * 100 / total) : 0;
         const pb = total ? Math.round(b * 100 / total) : 0;
 
-        return `<section class="page mawas">
-          <img class="kop" src="kop.png" alt="Kop Kuttab Al-Kalam">
-          <div class="isi">
-            <h3 class="judul">KEHADIRAN ORANG TUA DALAM KEGIATAN MAWAS<br>(MAJELIS ILMU WALI SANTRI)<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
-            ${htmlIdentitas(s, ctx)}
-            <table class="tabel">
-              <colgroup><col style="width:7%"><col style="width:17%"><col style="width:36%"><col style="width:24%"><col style="width:8%"><col style="width:8%"></colgroup>
-              <tr><th>No</th><th>Tanggal</th><th>Judul / Tema Kajian</th><th>Pemateri</th><th>Ayah</th><th>Bunda</th></tr>
-              ${baris || `<tr><td colspan="6" class="c">Belum ada kegiatan MAWAS pada semester ini.</td></tr>`}
-            </table>
-            <div class="kesimpulan">
-              <b>Kesimpulan kehadiran:</b><br>
-              Ayah: <b>${pa}%</b> (${a} dari ${total} kegiatan)<br>
-              Ibu/Bunda: <b>${pb}%</b> (${b} dari ${total} kegiatan)
-            </div>
-            ${htmlTtdKepala(ctx)}
+        return halamanDok("mawas", `
+          <h3 class="judul">KEHADIRAN ORANG TUA DALAM KEGIATAN MAWAS<br>(MAJELIS ILMU WALI SANTRI)<br>TAHUN AJARAN ${esc(ctx.ta.kode)}</h3>
+          ${htmlIdentitas(s, ctx)}
+          <table class="tabel">
+            <colgroup><col style="width:7%"><col style="width:17%"><col style="width:36%"><col style="width:24%"><col style="width:8%"><col style="width:8%"></colgroup>
+            <tr><th>No</th><th>Tanggal</th><th>Judul / Tema Kajian</th><th>Pemateri</th><th>Ayah</th><th>Bunda</th></tr>
+            ${baris || `<tr><td colspan="6" class="c">Belum ada kegiatan MAWAS pada semester ini.</td></tr>`}
+          </table>
+          <div class="kesimpulan">
+            <b>Kesimpulan kehadiran:</b><br>
+            Ayah: <b>${pa}%</b> (${a} dari ${total} kegiatan)<br>
+            Ibu/Bunda: <b>${pb}%</b> (${b} dari ${total} kegiatan)
           </div>
-        </section>`;
+          ${htmlTtdKepala(ctx)}`);
       }
 
       // Identitas santri: data dari database. Kolom yang belum diisi dibiarkan kosong, tanpa strip.
@@ -443,47 +429,44 @@
         const sisipKosong = (label, nilai) =>
           `<tr><td></td><td class="lbl sisip">${esc(label)}</td><td class="colon">:</td><td class="val">${teksKosong(nilai)}</td></tr>`;
 
-        return `<section class="page identitas">
-          <div class="isi">
-            <h3 class="judul-id">IDENTITAS SANTRI KUTTAB AL KALAM</h3>
-            <table class="id-tabel">
-              ${isi(1, "Nama Santri", s.nama_lengkap)}
-              ${isi(2, "Nomor Induk Santri", s.nis)}
-              ${isi(3, "Tempat, Tanggal Lahir", ttl)}
-              ${isi(4, "Agama", s.agama)}
-              ${isi(5, "Jenis Kelamin", jk)}
-              ${isiKosong(6, "Anak ke", s.anak_ke)}
-              ${isiKosong(7, "Status dalam keluarga", s.status_dalam_keluarga)}
-              ${isi(8, "Alamat Santri", alamat)}
-              ${isi(9, "Nomor Telepon", s.hp_orang_tua)}
-              ${judul(10, "Diterima di sekolah ini")}
-              ${sisip("Di kelas", ctx.rombel.nama)}
-              ${sisip("Pada tanggal", tglMasuk ? tglIndo(tglMasuk) : "-")}
-              ${sisip("Semester", ctx.sem.nomor === 1 ? "Ganjil" : "Genap")}
-              ${isiKosong(11, "Sekolah Asal", s.sekolah_asal)}
-              ${judul(12, "Nama Orang Tua")}
-              ${sisip("a. Ayah", s.nama_ayah)}
-              ${sisip("b. Ibu", s.nama_ibu)}
-              ${judul(13, "Pekerjaan Orang Tua")}
-              ${sisip("a. Ayah", s.pekerjaan_ayah)}
-              ${sisip("b. Ibu", s.pekerjaan_ibu)}
-              ${judul(14, "Wali Santri")}
-              ${sisipKosong("Nama", s.wali_nama)}
-              ${sisipKosong("Alamat", s.wali_alamat)}
-              ${sisipKosong("Nomor Telepon", s.wali_telp)}
-              ${sisipKosong("Pekerjaan", s.wali_pekerjaan)}
-            </table>
-            <div class="id-bawah">
-              <div class="id-foto"></div>
-              <div class="id-ttd">
-                <div style="margin-bottom:4mm;">Tangerang Selatan, ${tglIndo(ctx.tanggal)}</div>
-                <div>Kepala Kuttab Al Kalam</div>
-                <div style="height:18mm;"></div>
-                <div><b><u>${esc(ctx.kepalaLabel || "........................")}</u></b></div>
-              </div>
+        return halamanDok("identitas", `
+          <h3 class="judul-id">IDENTITAS SANTRI KUTTAB AL KALAM</h3>
+          <table class="id-tabel">
+            ${isi(1, "Nama Santri", s.nama_lengkap)}
+            ${isi(2, "Nomor Induk Santri", s.nis)}
+            ${isi(3, "Tempat, Tanggal Lahir", ttl)}
+            ${isi(4, "Agama", s.agama)}
+            ${isi(5, "Jenis Kelamin", jk)}
+            ${isiKosong(6, "Anak ke", s.anak_ke)}
+            ${isiKosong(7, "Status dalam keluarga", s.status_dalam_keluarga)}
+            ${isi(8, "Alamat Santri", alamat)}
+            ${isi(9, "Nomor Telepon", s.hp_orang_tua)}
+            ${judul(10, "Diterima di sekolah ini")}
+            ${sisip("Di kelas", ctx.rombel.nama)}
+            ${sisip("Pada tanggal", tglMasuk ? tglIndo(tglMasuk) : "-")}
+            ${sisip("Semester", ctx.sem.nomor === 1 ? "Ganjil" : "Genap")}
+            ${isiKosong(11, "Sekolah Asal", s.sekolah_asal)}
+            ${judul(12, "Nama Orang Tua")}
+            ${sisip("a. Ayah", s.nama_ayah)}
+            ${sisip("b. Ibu", s.nama_ibu)}
+            ${judul(13, "Pekerjaan Orang Tua")}
+            ${sisip("a. Ayah", s.pekerjaan_ayah)}
+            ${sisip("b. Ibu", s.pekerjaan_ibu)}
+            ${judul(14, "Wali Santri")}
+            ${sisipKosong("Nama", s.wali_nama)}
+            ${sisipKosong("Alamat", s.wali_alamat)}
+            ${sisipKosong("Nomor Telepon", s.wali_telp)}
+            ${sisipKosong("Pekerjaan", s.wali_pekerjaan)}
+          </table>
+          <div class="id-bawah">
+            <div class="id-foto"></div>
+            <div class="id-ttd">
+              <div style="margin-bottom:4mm;">Tangerang Selatan, ${tglIndo(ctx.tanggal)}</div>
+              <div>Kepala Kuttab Al Kalam</div>
+              <div style="height:18mm;"></div>
+              <div><b><u>${esc(ctx.kepalaLabel || "........................")}</u></b></div>
             </div>
-          </div>
-        </section>`;
+          </div>`);
       }
 
       // ===== Data dasar =====
@@ -669,7 +652,7 @@
         return peta;
       }
 
-      // ===== Cetak ke jendela baru. Margin halaman pertama 0 agar kop tetap di tepi atas. =====
+      // ===== Cetak ke jendela baru. Margin halaman 0, kop dan jarak bawah diatur di dalam halaman. =====
       function cetakKe(idArea, judul, opsi) {
         const area = $(idArea);
         if (!area.querySelector(".page, .halaman")) {
@@ -694,12 +677,10 @@
 <style>
 ${css}
 @page { size: A4; margin: ${opsi.margin}; }
-@page :first { margin-top: 0; }
 html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 210mm !important; }
 .area-cetak { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; border: 0 !important; box-shadow: none !important; }
 .page { width: 210mm !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; background: transparent !important; page-break-after: always; }
 .page:last-child { page-break-after: auto; }
-.page.lampiran, .page.mawas, .page.identitas { border-top: 0 !important; }
 </style>
 </head>
 <body>
